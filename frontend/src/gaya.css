@@ -1,0 +1,38 @@
+:root {
+  --latar: #eef3f4; --permukaan: #fff; --tinta: #0f2a33; --redup: #4a626b; --garis: #d0dce0;
+  --utama: #0b5563; --utama-lembut: #dcebee;
+  --jarang: #b5d7f0; --kadang: #62a8dd; --sering: #1b6bb0;
+  --info: #ffd54a; --waspada: #ff9f2e; --bahaya: #b3201b;
+  --bayang: 0 2px 10px rgb(15 42 51 / .18);
+  font-family: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif; font-size: 16px; line-height: 1.5; color: var(--tinta);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--latar); -webkit-text-size-adjust: 100%; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1 { font-size: 30px; line-height: 34px; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+h2 { font-size: 18px; line-height: 24px; font-weight: 600; }
+h3 { font-size: 22px; line-height: 28px; font-weight: 700; }
+strong { font-weight: 600; }
+a { color: var(--utama); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--sering); outline-offset: 2px; }
+.ikon { flex: none; display: block; }
+.redup { color: var(--redup); } .kecil { font-size: 14px; line-height: 20px; }
+
+.app { min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+/* Bilah atas dan panel ikut warna status */
+.bilah, .panel, .aksi-bahaya { background: var(--panel, var(--permukaan)); color: var(--panel-tinta, var(--tinta)); }
+[data-tingkat="tidak-diketahui"] { --panel: #dbe3e6; }
+[data-tingkat="info"] { --panel: var(--info); }
+[data-tingkat="waspada"] { --panel: var(--waspada); }
+[data-tingkat="bahaya"] { --panel: var(--bahaya); --panel-tinta: #fff; }
+.panel { display: flex; gap: 16px; padding: 8px 16px 24px; }
+.panel-teks { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.tingkat { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.duga { flex: none; } .duga .air { fill: var(--kadang); transition: transform .8s cubic-bezier(.2, .7, .2, 1); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

@@ -1,8 +1,12 @@
+import { useDesa, useStatus } from "./data";
+import { PanelStatus } from "./komponen/PanelStatus";
+
 export function App() {
+  const [desa] = useDesa();
+  const { status, gagal } = useStatus(desa);
   return (
-    <main>
-      <h1>Siaga Banjir</h1>
-      <p>Kerangka proyek sudah jalan. Layarnya menyusul.</p>
-    </main>
+    <div className="app" data-tingkat={status?.tingkat ?? "tidak-diketahui"}>
+      <main><PanelStatus status={status} riwayat={null} gagal={gagal} /></main>
+    </div>
   );
 }

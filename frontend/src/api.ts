@@ -1,0 +1,22 @@
+export type Tingkat = "normal" | "info" | "waspada" | "bahaya" | "tidak-diketahui";
+export interface Desa { adm4: string; desa: string; kecamatan: string; kotkab: string }
+export interface Status {
+  tingkat: Tingkat;
+  lokasi: (Desa & { lat: number; lon: number }) | null;
+  peringatan: { judul: string; mulai: string; sampai: string } | null;
+  hujanLebat: { tanggal: string; jam: string; keterangan: string } | null;
+  berikutnya: { tanggal: string; jam: string; keterangan: string } | null;
+  hari: { tanggal: string; keterangan: string; lebat: boolean }[];
+  masalah: string[];
+  diperbarui: string;
+}
+export type Riwayat =
+  | { tersedia: false; alasan: "belum-diolah" | "di-luar-area" }
+  | { tersedia: true; contoh: boolean; total: number; citra: number; tahun: { tahun: number; kali: number }[]; bedaCm: number; sawah: boolean };
+
+async function ambil<T>(url: string, batal?: AbortSignal): Promise<T> {
+  const r = await fetch(url, { signal: batal });
+  if (!r.ok) throw new Error(`Server menjawab ${r.status}`);
+  return r.json();
+}
+export const ambilStatus = (adm4: string, s?: AbortSignal) => ambil<Status>(`/api/status/${adm4}`, s);
