@@ -1,0 +1,11 @@
+{
+  "name": "floodmark",
+  "private": true,
+  "scripts": {
+    "pasang": "npm install && npm --prefix backend install && npm --prefix frontend install",
+    "dev": "concurrently -k -n api,web -c blue,cyan \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "start": "npm --prefix backend start"
+  },
+  "devDependencies": { "concurrently": "^9.0.0" }
+}
