@@ -95,6 +95,9 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .hasil { display: grid; gap: 6px; } .isi.sempit { gap: 18px; width: 100%; max-width: 640px; margin-inline: auto; }
 
 /* Panduan dan dialog */
+.lipatan { display: grid; gap: 12px; } .lipatan .kartu { display: block; padding: 0 16px; } summary { display: flex; align-items: center; gap: 12px; min-height: 58px; cursor: pointer; list-style: none; } summary::-webkit-details-marker { display: none; }
+summary h2 { flex: 1; } summary > .ikon:first-child { color: var(--utama); } summary > .ikon:last-child { color: var(--redup); rotate: -90deg; transition: rotate .2s; } details[open] summary > .ikon:last-child { rotate: 0deg; }
+.lipatan .tombol { width: 100%; margin: 4px 0 16px; } .tiga { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .tiga .tombol { padding-inline: 8px; }
 dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 20px; color: inherit; background: var(--permukaan); overflow: visible; } dialog::backdrop { background: rgb(15 42 51 / .55); }
 .dialog-isi { display: grid; gap: 14px; padding: 16px 20px 20px; } .dialog-isi header { display: flex; align-items: center; justify-content: space-between; margin-right: -10px; } .dialog-isi h2 { font-size: 22px; line-height: 28px; font-weight: 700; }
 .nomor { display: grid; gap: 8px; } .nomor .tombol { justify-content: flex-start; text-align: left; } .nomor span { flex: 1; } .nomor b { font-size: 20px; } .ruang-cari { min-height: 340px; }

@@ -10,7 +10,7 @@ export function PanelStatus({ status, riwayat, gagal }: { status: Status | null;
   if (!status && !gagal) return <section className="panel" aria-busy="true"><PapanDuga tingkat="tidak-diketahui" /><div className="panel-teks"><p className="tingkat">Memuat</p><h1>Mengecek data BMKG…</h1></div></section>;
   const tingkat = status?.tingkat ?? "tidak-diketahui";
   const { judul, isi } = status ? isiPanel(status, riwayat)
-    : { judul: "Tidak bisa terhubung", isi: "Status terbaru tidak diketahui. Ini bukan berarti aman." };
+    : { judul: "Tidak bisa terhubung", isi: "Status terbaru tidak diketahui. Ini bukan berarti aman. Panduan tetap bisa dibuka." };
   return (
     <section className="panel" aria-live="polite">
       <PapanDuga tingkat={tingkat} />
