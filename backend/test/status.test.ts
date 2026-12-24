@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { bacaCuaca, bacaPeringatan } from "../src/bmkg.js";
 import { cariDesa } from "../src/lokasi.js";
+import { riwayatDiTitik } from "../src/riwayat.js";
 import { diDalam, hitungStatus, kenaPeringatan, ringkasHari } from "../src/status.js";
 
 const baca = (n: string) => readFileSync(new URL(`contoh/${n}`, import.meta.url), "utf8");
@@ -38,6 +39,11 @@ test("nama kecamatan sama di kabupaten lain tidak ikut kena", () => {
 test("titik di dalam dan di luar poligon", () => {
   assert.equal(diDalam([-7.07, 112.35], awas.area[0]!), true);
   assert.equal(diDalam([-7.2, 112.35], awas.area[0]!), false);
+});
+test("riwayat genangan dibaca per titik", async () => {
+  const r = await riwayatDiTitik(-7.0697, 112.351);
+  assert.ok(r.tersedia && r.total > 0 && r.tahun.length === 13);
+  assert.deepEqual(await riwayatDiTitik(-7.26, 112.75), { tersedia: false, alasan: "di-luar-area" });
 });
 test("pencarian desa", () => {
   assert.equal(cariDesa("geger turi")[0]?.adm4, "35.24.21.2001");

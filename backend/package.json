@@ -14,11 +14,14 @@
   },
   "dependencies": {
     "express": "^5.3.0",
-    "fast-xml-parser": "^5.12.1"
+    "fast-xml-parser": "^5.12.1",
+    "geotiff": "^3.0.5",
+    "pngjs": "^7.0.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   }
