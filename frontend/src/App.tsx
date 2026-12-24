@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Desa, Titik } from "./api";
-import { letakDesa, useDesa, useLayarLebar, useRiwayat, useStatus } from "./data";
+import { letakDesa, simulasi, useDesa, useLayarLebar, useRiwayat, useStatus } from "./data";
 import { GrafikTahun, LencanaContoh, TanpaRiwayat } from "./komponen/Bagian";
 import { CariDesa } from "./komponen/CariDesa";
 import { Dialog, DialogBantuan } from "./komponen/Dialog";
@@ -22,7 +22,7 @@ export function App() {
   const [layar, setLayar] = useState(dariAlamat);
   const [desa, simpanDesa] = useDesa();
   const [titik, setTitik] = useState<Titik | null>(null);
-  const [dialog, setDialog] = useState<"bantuan" | "desa" | null>(null);
+  const [dialog, setDialog] = useState<"bantuan" | "desa" | "notif" | null>(null);
   const lebar = useLayarLebar();
   const { status, gagal } = useStatus(desa);
   const letak = letakDesa(desa, status);
@@ -38,6 +38,7 @@ export function App() {
   const bilah = (
     <div className="bilah">
       <button className="pilih-lokasi" onClick={() => setDialog("desa")}><Ikon nama="titik" /><span>{desa.desa}, {desa.kecamatan}</span><Ikon nama="bawah" ukuran={20} /></button>
+      <button className="ikon-tombol" aria-label="Atur notifikasi" onClick={() => setDialog("notif")}><Ikon nama="lonceng" /></button>
     </div>
   );
   const beranda = <Beranda {...{ status, gagal, riwayat, riwayatGagal, lebar }} onBantuan={() => setDialog("bantuan")} onPeta={() => { setTitik(rumah); buka("peta"); }} />;
@@ -45,6 +46,7 @@ export function App() {
 
   return (
     <div className="app" data-tingkat={tingkat} data-layar={layar}>
+      {simulasi && <p className="simulasi">Mode simulasi. Status ini bukan keadaan sebenarnya. <a href={location.pathname}>Keluar</a></p>}
       {lebar && <header className="kepala"><a className="merek" href="#beranda">Siaga Banjir</a><nav aria-label="Menu utama">{menu}</nav><button className="tombol darurat" onClick={() => setDialog("bantuan")}><Ikon nama="telepon" ukuran={20} />Minta bantuan</button></header>}
       <main>
         {layar === "beranda" && (lebar
@@ -70,6 +72,21 @@ export function App() {
       {!lebar && <nav className="bawah" aria-label="Menu utama">{menu}</nav>}
       {dialog === "bantuan" && <DialogBantuan onTutup={() => setDialog(null)} />}
       {dialog === "desa" && <Dialog judul="Pilih lokasimu" onTutup={() => setDialog(null)}><div className="ruang-cari"><CariDesa onPilih={gantiDesa} /></div></Dialog>}
+      {dialog === "notif" && <DialogNotif onTutup={() => setDialog(null)} />}
     </div>
+  );
+}
+
+function DialogNotif({ onTutup }: { onTutup: () => void }) {
+  const [izin, setIzin] = useState(() => ("Notification" in window ? Notification.permission : "tidak-ada"));
+  return (
+    <Dialog judul="Notifikasi" onTutup={onTutup}>
+      <p>Kamu diberi tahu kalau status siaga di lokasimu naik.</p>
+      <p className="redup">Di versi web ini, notifikasi hanya jalan selama halaman masih terbuka. Jangan jadikan satu-satunya andalan.</p>
+      {izin === "default" && <button className="tombol utama" onClick={async () => setIzin(await Notification.requestPermission())}>Nyalakan notifikasi</button>}
+      {izin === "granted" && <p role="status"><strong>Notifikasi sudah menyala.</strong></p>}
+      {izin === "denied" && <p role="status">Notifikasi diblokir. Buka pengaturan situs di browser untuk mengizinkannya.</p>}
+      {izin === "tidak-ada" && <p role="status">Browser ini tidak mendukung notifikasi.</p>}
+    </Dialog>
   );
 }

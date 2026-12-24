@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { ambilRiwayat, ambilStatus, type Desa, type Riwayat, type Status } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ambilRiwayat, ambilStatus, type Desa, type Riwayat, type Status, type Tingkat } from "./api";
+import { isiPanel } from "./teks";
 
 const AWAL: Desa = { adm4: "35.24.21.2001", desa: "Geger", kecamatan: "Turi", kotkab: "Kabupaten Lamongan" };
 
@@ -14,15 +15,34 @@ export function useDesa() {
   return [desa, simpan] as const;
 }
 
+/** ?simulasi=bahaya menampilkan keadaan yang jarang terjadi, untuk uji tampilan. */
+export const simulasi = new URLSearchParams(location.search).get("simulasi") as Tingkat | null;
+const URUTAN: Tingkat[] = ["normal", "tidak-diketahui", "info", "waspada", "bahaya"];
+
+function buatSimulasi(s: Status, tingkat: Tingkat): Status {
+  const sampai = new Date(); sampai.setHours(sampai.getHours() + 3, 0, 0, 0);
+  const besok = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+  return {
+    ...s, tingkat, masalah: tingkat === "tidak-diketahui" ? ["Peringatan dini BMKG tidak bisa dibaca."] : [],
+    peringatan: tingkat === "waspada" ? { judul: "Hujan Lebat dan Petir", mulai: s.diperbarui, sampai: sampai.toISOString() } : null,
+    hujanLebat: tingkat === "info" ? { tanggal: besok, jam: "15.00", keterangan: "Hujan Lebat" } : null,
+  };
+}
+
 export function useStatus(desa: Desa) {
   const [hasil, setHasil] = useState<{ adm4: string; status: Status | null; gagal: boolean }>({ adm4: "", status: null, gagal: false });
+  const lalu = useRef<{ adm4: string; tingkat: Tingkat } | null>(null);
 
   useEffect(() => {
     const batal = new AbortController();
     const muat = async () => {
       try {
-        const s = await ambilStatus(desa.adm4, batal.signal);
+        let s = await ambilStatus(desa.adm4, batal.signal);
+        if (simulasi) s = buatSimulasi(s, simulasi);
         setHasil({ adm4: desa.adm4, status: s, gagal: false });
+        const naik = lalu.current?.adm4 === desa.adm4 && URUTAN.indexOf(s.tingkat) > URUTAN.indexOf(lalu.current.tingkat);
+        if (naik && s.tingkat !== "tidak-diketahui") beriTahu(s, desa);
+        lalu.current = { adm4: desa.adm4, tingkat: s.tingkat };
       } catch {
         // Jangan biarkan status lama terlihat seolah masih berlaku.
         if (!batal.signal.aborted) setHasil({ adm4: desa.adm4, status: null, gagal: true });
@@ -38,6 +58,13 @@ export function useStatus(desa: Desa) {
 
   const cocok = hasil.adm4 === desa.adm4;
   return { status: cocok ? hasil.status : null, gagal: cocok && hasil.gagal };
+}
+
+function beriTahu(s: Status, desa: Desa) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const { judul, isi } = isiPanel(s, null);
+  try { new Notification(`${judul} (${desa.desa})`, { body: isi, icon: "/ikon.svg", tag: "siaga", requireInteraction: s.tingkat !== "info" }); }
+  catch { /* Chrome Android butuh push lewat service worker, menyusul */ }
 }
 
 /** Letak desa hanya ada di jawaban BMKG, jadi diingat supaya riwayat tetap terbuka saat BMKG bermasalah. */
