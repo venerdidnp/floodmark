@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/atkinson-hyperlegible-next";
+import "maplibre-gl/dist/maplibre-gl.css";
 import "./gaya.css";
 import { App } from "./App";
 

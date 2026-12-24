@@ -67,3 +67,13 @@ export function useRiwayat(titik: { lat: number; lon: number } | null) {
   const cocok = hasil?.kunci === kunci && kunci !== "";
   return { riwayat: cocok ? hasil!.riwayat : null, gagal: cocok && hasil!.gagal };
 }
+
+export function useLayarLebar() {
+  const [lebar, setLebar] = useState(() => matchMedia("(min-width: 960px)").matches);
+  useEffect(() => {
+    const m = matchMedia("(min-width: 960px)"), ubah = () => setLebar(m.matches);
+    m.addEventListener("change", ubah);
+    return () => m.removeEventListener("change", ubah);
+  }, []);
+  return lebar;
+}
