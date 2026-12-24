@@ -1,0 +1,160 @@
+{
+ "lokasi": {
+  "adm1": "35",
+  "adm2": "35.24",
+  "adm3": "35.24.21",
+  "adm4": "35.24.21.2001",
+  "provinsi": "Jawa Timur",
+  "kotkab": "Lamongan",
+  "kecamatan": "Turi",
+  "desa": "Geger",
+  "lon": 112.3510207792,
+  "lat": -7.0696982942,
+  "timezone": "Asia/Jakarta"
+ },
+ "data": [
+  {
+   "lokasi": {
+    "adm1": "35",
+    "adm2": "35.24",
+    "adm3": "35.24.21",
+    "adm4": "35.24.21.2001",
+    "provinsi": "Jawa Timur",
+    "kotkab": "Lamongan",
+    "kecamatan": "Turi",
+    "desa": "Geger",
+    "lon": 112.3510207792,
+    "lat": -7.0696982942,
+    "timezone": "Asia/Jakarta"
+   },
+   "cuaca": [
+    [
+     {
+      "datetime": "2026-12-24T05:00:00Z",
+      "t": 33,
+      "weather_desc": "Berawan",
+      "local_datetime": "2026-12-24 12:00:00"
+     },
+     {
+      "datetime": "2026-12-24T08:00:00Z",
+      "t": 28,
+      "weather_desc": "Hujan Ringan",
+      "local_datetime": "2026-12-24 15:00:00"
+     },
+     {
+      "datetime": "2026-12-24T11:00:00Z",
+      "t": 25,
+      "weather_desc": "Hujan Sedang",
+      "local_datetime": "2026-12-24 18:00:00"
+     },
+     {
+      "datetime": "2026-12-24T14:00:00Z",
+      "t": 25,
+      "weather_desc": "Berawan",
+      "local_datetime": "2026-12-24 21:00:00"
+     }
+    ],
+    [
+     {
+      "datetime": "2026-12-24T17:00:00Z",
+      "t": 25,
+      "weather_desc": "Udara Kabur",
+      "local_datetime": "2026-12-25 00:00:00"
+     },
+     {
+      "datetime": "2026-12-24T20:00:00Z",
+      "t": 24,
+      "weather_desc": "Kabut/Asap",
+      "local_datetime": "2026-12-25 03:00:00"
+     },
+     {
+      "datetime": "2026-12-24T23:00:00Z",
+      "t": 26,
+      "weather_desc": "Udara Kabur",
+      "local_datetime": "2026-12-25 06:00:00"
+     },
+     {
+      "datetime": "2026-12-25T02:00:00Z",
+      "t": 31,
+      "weather_desc": "Berawan",
+      "local_datetime": "2026-12-25 09:00:00"
+     },
+     {
+      "datetime": "2026-12-25T05:00:00Z",
+      "t": 29,
+      "weather_desc": "Udara Kabur",
+      "local_datetime": "2026-12-25 12:00:00"
+     },
+     {
+      "datetime": "2026-12-25T08:00:00Z",
+      "t": 28,
+      "weather_desc": "Berawan",
+      "local_datetime": "2026-12-25 15:00:00"
+     },
+     {
+      "datetime": "2026-12-25T11:00:00Z",
+      "t": 25,
+      "weather_desc": "Hujan Ringan",
+      "local_datetime": "2026-12-25 18:00:00"
+     },
+     {
+      "datetime": "2026-12-25T14:00:00Z",
+      "t": 25,
+      "weather_desc": "Berawan",
+      "local_datetime": "2026-12-25 21:00:00"
+     }
+    ],
+    [
+     {
+      "datetime": "2026-12-25T17:00:00Z",
+      "t": 24,
+      "weather_desc": "Berawan",
+      "local_datetime": "2026-12-26 00:00:00"
+     },
+     {
+      "datetime": "2026-12-25T20:00:00Z",
+      "t": 24,
+      "weather_desc": "Cerah Berawan",
+      "local_datetime": "2026-12-26 03:00:00"
+     },
+     {
+      "datetime": "2026-12-25T23:00:00Z",
+      "t": 26,
+      "weather_desc": "Cerah Berawan",
+      "local_datetime": "2026-12-26 06:00:00"
+     },
+     {
+      "datetime": "2026-12-26T02:00:00Z",
+      "t": 31,
+      "weather_desc": "Berawan",
+      "local_datetime": "2026-12-26 09:00:00"
+     },
+     {
+      "datetime": "2026-12-26T05:00:00Z",
+      "t": 29,
+      "weather_desc": "Udara Kabur",
+      "local_datetime": "2026-12-26 12:00:00"
+     },
+     {
+      "datetime": "2026-12-26T08:00:00Z",
+      "t": 27,
+      "weather_desc": "Udara Kabur",
+      "local_datetime": "2026-12-26 15:00:00"
+     },
+     {
+      "datetime": "2026-12-26T11:00:00Z",
+      "t": 25,
+      "weather_desc": "Udara Kabur",
+      "local_datetime": "2026-12-26 18:00:00"
+     },
+     {
+      "datetime": "2026-12-26T14:00:00Z",
+      "t": 25,
+      "weather_desc": "Udara Kabur",
+      "local_datetime": "2026-12-26 21:00:00"
+     }
+    ]
+   ]
+  }
+ ]
+}

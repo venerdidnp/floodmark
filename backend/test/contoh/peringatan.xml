@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>contoh-untuk-pengujian</identifier>
+  <sent>2026-12-24T17:30:00+07:00</sent><status>Actual</status><msgType>Alert</msgType><scope>Public</scope>
+  <info>
+    <language>id</language><category>Met</category><event>Hujan Lebat dan Petir</event>
+    <effective>2026-12-24T17:40:00+07:00</effective><expires>2026-12-24T21:00:00+07:00</expires>
+    <headline>Hujan Lebat disertai Petir di Jawa Timur</headline>
+    <description>Hujan lebat disertai petir akan terjadi pada 24 December 2026, 17:40 WIB di sebagian wilayah Jawa Timur, khususnya di DEKET, GLAGAH, TURI. Kondisi ini berpotensi menimbulkan dampak berupa banjir lokal. Kondisi diperkirakan dapat berlangsung hingga 24 December 2026, 21:00 WIB.</description>
+    <area><areaDesc>Jawa Timur</areaDesc><polygon>-7.040,112.330 -7.040,112.400 -7.110,112.400 -7.110,112.330 -7.040,112.330</polygon></area>
+  </info>
+</alert>
