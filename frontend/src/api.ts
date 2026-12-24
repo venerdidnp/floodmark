@@ -19,4 +19,6 @@ async function ambil<T>(url: string, batal?: AbortSignal): Promise<T> {
   if (!r.ok) throw new Error(`Server menjawab ${r.status}`);
   return r.json();
 }
+export const cariDesa = (q: string, s?: AbortSignal) => ambil<Desa[]>(`/api/lokasi?q=${encodeURIComponent(q)}`, s);
 export const ambilStatus = (adm4: string, s?: AbortSignal) => ambil<Status>(`/api/status/${adm4}`, s);
+export const ambilRiwayat = (lat: number, lon: number, s?: AbortSignal) => ambil<Riwayat>(`/api/riwayat?lat=${lat}&lon=${lon}`, s);

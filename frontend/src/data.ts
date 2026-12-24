@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ambilStatus, type Desa, type Status } from "./api";
+import { ambilRiwayat, ambilStatus, type Desa, type Riwayat, type Status } from "./api";
 
 const AWAL: Desa = { adm4: "35.24.21.2001", desa: "Geger", kecamatan: "Turi", kotkab: "Kabupaten Lamongan" };
 
@@ -38,4 +38,32 @@ export function useStatus(desa: Desa) {
 
   const cocok = hasil.adm4 === desa.adm4;
   return { status: cocok ? hasil.status : null, gagal: cocok && hasil.gagal };
+}
+
+/** Letak desa hanya ada di jawaban BMKG, jadi diingat supaya riwayat tetap terbuka saat BMKG bermasalah. */
+export function letakDesa(desa: Desa, status: Status | null): { lat: number; lon: number } | null {
+  const kunci = `letak:${desa.adm4}`;
+  try {
+    if (status?.lokasi) {
+      const { lat, lon } = status.lokasi;
+      localStorage.setItem(kunci, JSON.stringify({ lat, lon }));
+      return { lat, lon };
+    }
+    return JSON.parse(localStorage.getItem(kunci) ?? "null");
+  } catch { return status?.lokasi ?? null; }
+}
+
+export function useRiwayat(titik: { lat: number; lon: number } | null) {
+  const [hasil, setHasil] = useState<{ kunci: string; riwayat: Riwayat | null; gagal: boolean } | null>(null);
+  const kunci = titik ? `${titik.lat},${titik.lon}` : "";
+  useEffect(() => {
+    if (!titik) return;
+    const batal = new AbortController();
+    ambilRiwayat(titik.lat, titik.lon, batal.signal)
+      .then((riwayat) => setHasil({ kunci, riwayat, gagal: false }))
+      .catch(() => { if (!batal.signal.aborted) setHasil({ kunci, riwayat: null, gagal: true }); });
+    return () => batal.abort();
+  }, [kunci]);
+  const cocok = hasil?.kunci === kunci && kunci !== "";
+  return { riwayat: cocok ? hasil!.riwayat : null, gagal: cocok && hasil!.gagal };
 }
