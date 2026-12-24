@@ -16,7 +16,7 @@ export function Panduan() {
   };
   return (
     <div className="isi sempit">
-      <div className="hasil"><h1>Panduan banjir</h1></div>
+      <div className="hasil"><h1>Panduan banjir</h1><p className="redup">Setelah pernah dibuka, halaman ini tetap bisa dibaca tanpa internet.</p></div>
       <div className="lipatan">
         {PANDUAN.map((p) => (
           <details key={p.id} className="kartu" name="panduan" open={p.id === "naik"}>

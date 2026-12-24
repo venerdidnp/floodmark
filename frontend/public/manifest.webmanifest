@@ -1,0 +1,1 @@
+{ "name": "Siaga Banjir", "short_name": "Siaga Banjir", "lang": "id", "start_url": "/", "display": "standalone", "background_color": "#EEF3F4", "theme_color": "#0B5563", "icons": [{ "src": "/ikon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }
