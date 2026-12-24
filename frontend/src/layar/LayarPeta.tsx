@@ -7,7 +7,7 @@ import { Ikon } from "../komponen/Ikon";
 import { Legenda } from "../komponen/Legenda";
 import { Peta } from "../komponen/Peta";
 
-export function LayarPeta({ titik, onPilih }: { titik: Titik | null; onPilih: (t: Titik) => void }) {
+export function LayarPeta({ titik, onPilih, onRinci }: { titik: Titik | null; onPilih: (t: Titik) => void; onRinci: () => void }) {
   const { riwayat, gagal } = useRiwayat(titik);
   const [pesan, setPesan] = useState("");
   const pilihDesa = async (d: Desa) => {
@@ -30,6 +30,7 @@ export function LayarPeta({ titik, onPilih }: { titik: Titik | null; onPilih: (t
           : <TanpaRiwayat riwayat={riwayat} gagal={gagal} />)}
         {pesan && <p role="status">{pesan}</p>}
         <Legenda />
+        {riwayat?.tersedia && <button className="tombol utama" onClick={onRinci}>Lihat riwayat lengkap</button>}
       </section>
     </div>
   );

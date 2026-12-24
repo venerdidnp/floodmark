@@ -85,12 +85,14 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .layar-peta .maplibregl-ctrl-bottom-right, .layar-peta .maplibregl-ctrl-bottom-left { bottom: 20px; } .layar-peta .peta-contoh { bottom: 56px; }
 .legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; line-height: 20px; } .legenda li { display: flex; align-items: center; gap: 6px; } .legenda i { width: 14px; height: 14px; }
 [data-warna="jarang"] { background: var(--jarang); } [data-warna="kadang"] { background: var(--kadang); } [data-warna="sering"] { background: var(--sering); }
+.peta-kecil { height: 180px; border-radius: 16px; overflow: hidden; }
 
 /* Cari */
 .cari { position: relative; } .cari-kotak { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 16px; border-radius: 12px; background: var(--permukaan); color: var(--redup); box-shadow: inset 0 0 0 1px var(--garis); }
 .cari-kotak:focus-within { outline: 3px solid var(--sering); outline-offset: 1px; } .cari-kotak input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--tinta); } .cari-kotak input::placeholder { color: var(--redup); opacity: 1; }
 .cari-hasil { position: absolute; z-index: 10; inset: calc(100% + 6px) 0 auto; max-height: 320px; overflow: auto; background: var(--permukaan); border-radius: 12px; box-shadow: var(--bayang); padding: 6px; }
 .cari-hasil li { display: grid; padding: 8px 12px; border-radius: 8px; } .cari-hasil li[role] { cursor: pointer; } .cari-hasil span { font-size: 14px; line-height: 20px; color: var(--redup); } .cari-hasil [aria-selected="true"], .cari-hasil li[role]:hover { background: var(--utama-lembut); }
+.hasil { display: grid; gap: 6px; } .isi.sempit { gap: 18px; width: 100%; max-width: 640px; margin-inline: auto; }
 
 /* Panduan dan dialog */
 dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 20px; color: inherit; background: var(--permukaan); overflow: visible; } dialog::backdrop { background: rgb(15 42 51 / .55); }

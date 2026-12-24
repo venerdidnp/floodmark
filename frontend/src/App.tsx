@@ -8,10 +8,12 @@ import { Ikon, type NamaIkon } from "./komponen/Ikon";
 import { Legenda } from "./komponen/Legenda";
 import { Peta } from "./komponen/Peta";
 import { Beranda } from "./layar/Beranda";
+import { CekLokasi } from "./layar/CekLokasi";
 import { LayarPeta } from "./layar/LayarPeta";
 
 const MENU: { id: string; nama: string; ikon: NamaIkon }[] = [
   { id: "beranda", nama: "Beranda", ikon: "beranda" }, { id: "peta", nama: "Peta", ikon: "peta" },
+  { id: "cek", nama: "Cek lokasi", ikon: "cari" },
 ];
 const dariAlamat = () => MENU.find((m) => `#${m.id}` === location.hash)?.id ?? "beranda";
 
@@ -60,7 +62,8 @@ export function App() {
               </div>
             </div>
           : <>{bilah}{beranda}</>)}
-        {layar === "peta" && <LayarPeta titik={titik ?? rumah} onPilih={setTitik} />}
+        {layar === "peta" && <LayarPeta titik={titik ?? rumah} onPilih={setTitik} onRinci={() => { setTitik(titik ?? rumah); buka("cek"); }} />}
+        {layar === "cek" && <CekLokasi key={desa.adm4} titik={titik ?? rumah} desa={desa} onTitik={setTitik} onSimpan={gantiDesa} />}
       </main>
       {!lebar && <nav className="bawah" aria-label="Menu utama">{menu}</nav>}
       {dialog === "bantuan" && <DialogBantuan onTutup={() => setDialog(null)} />}
