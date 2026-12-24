@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import { ambilCuaca, ambilPeringatan } from "./bmkg.js";
 import { cariDesa, cariKode } from "./lokasi.js";
+import { hitungStatus } from "./status.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -11,12 +12,11 @@ const coba = <T>(janji: Promise<T>) => janji.catch((e) => { console.error(String
 
 app.get("/api/lokasi", (req, res) => { res.json(cariDesa(String(req.query.q ?? ""))); });
 
-// null berarti datanya gagal dibaca, bukan berarti tidak ada apa-apa.
 app.get("/api/status/:adm4", async (req, res) => {
   const desa = cariKode(req.params.adm4);
   if (!desa) { res.status(404).json({ pesan: "Desa tidak ditemukan." }); return; }
   const [cuaca, peringatan] = await Promise.all([coba(ambilCuaca(desa.adm4)), coba(ambilPeringatan("Jawa Timur"))]);
-  res.set("Cache-Control", "no-store").json({ cuaca, peringatan });
+  res.set("Cache-Control", "no-store").json(hitungStatus(cuaca, peringatan, desa.kecamatan));
 });
 
 app.use("/api", (_req, res) => { res.status(404).json({ pesan: "Alamat API tidak ada." }); });
