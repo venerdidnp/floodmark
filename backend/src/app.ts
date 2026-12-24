@@ -1,9 +1,12 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import { cariDesa } from "./lokasi.js";
 
 export const app = express();
 app.disable("x-powered-by");
+
+app.get("/api/lokasi", (req, res) => { res.json(cariDesa(String(req.query.q ?? ""))); });
 
 app.use("/api", (_req, res) => { res.status(404).json({ pesan: "Alamat API tidak ada." }); });
 
