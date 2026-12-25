@@ -32,7 +32,7 @@ export function LayarPeta({ titik, onPilih, onRinci }: { titik: Titik | null; on
           ? <p className="redup">{riwayat.total ? `Dari satelit, terlihat tergenang ${riwayat.total} kali sejak ${riwayat.tahun[0]!.tahun}` : "Belum ada genangan yang terdeteksi satelit"}</p>
           : <TanpaRiwayat riwayat={riwayat} gagal={gagal} />)}
         {pesan && <p role="status">{pesan}</p>}
-        <Legenda />
+        {riwayat?.tersedia && <Legenda />}
         {(riwayat?.tersedia || !!kejadian?.catatan.length) && <button className="tombol utama" onClick={onRinci}>Lihat riwayat lengkap</button>}
       </section>
     </div>

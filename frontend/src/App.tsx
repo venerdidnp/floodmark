@@ -94,7 +94,7 @@ export function App() {
               <div className="kanan">
                 <aside className="kartu apung">
                   <CatatanBanjir adaDesa kejadian={kejadian} gagal={kejadianGagal} />
-                  <Bagian judul="Riwayat genangan dari satelit"><RiwayatSatelit riwayat={riwayat} gagal={riwayatGagal} /><Legenda /></Bagian>
+                  <Bagian judul="Riwayat genangan dari satelit"><RiwayatSatelit riwayat={riwayat} gagal={riwayatGagal} />{riwayat?.tersedia && <Legenda />}</Bagian>
                 </aside>
                 <Peta key={desa.adm4 + !!rumah} titik={rumah} tepiKanan={352} />
               </div>

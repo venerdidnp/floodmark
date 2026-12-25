@@ -44,7 +44,9 @@ export function Peta({ titik, onPilih, diam = false, zoom = 12.6, tepiKanan = 0 
         // Di bawah nama tempat dan jalan, supaya petanya tetap terbaca.
         const sebelum = p.getStyle().layers.find((l) => l.type === "line" && /highway|road/.test(l.id))?.id;
         p.addLayer({ id: "genangan", type: "raster", source: "genangan", paint: { "raster-resampling": "nearest", "raster-fade-duration": 0 } }, sebelum);
-        setContoh(g.contoh);
+        // Labelnya mengikuti layar: hanya ada selama area data contoh ikut terlihat.
+        const cek = () => { const l = p.getBounds(); setContoh(g.contoh && l.getWest() < t && l.getEast() > b && l.getSouth() < u && l.getNorth() > s); };
+        cek(); p.on("move", cek);
       }
       for (const e of evakuasi) new Marker({ element: penanda(e.nama, "evakuasi"), anchor: "left", offset: [-17, 0] }).setLngLat([e.lon, e.lat]).addTo(p);
     });
