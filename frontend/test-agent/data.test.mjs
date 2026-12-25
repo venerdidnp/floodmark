@@ -33,8 +33,7 @@ test("nama yang tidak persis tidak ditebak, hanya disarankan", async () => {
     assert.equal(r.status, "not_found", nama);
     assert.ok(r.similar.some((d) => d.village === "Kedungbanteng"), nama);
   }
-  assert.deepEqual((await cek("Zzzzzz")).similar, []);
-  assert.deepEqual((await cek("desa")).similar, []);
+  for (const nama of ["Zzzzzz", "desa"]) { const r = await cek(nama); assert.deepEqual([r.status, r.similar], ["not_found", undefined]); assert.doesNotMatch(r.meaning, /similar/); }
   const lain = await cek("Sidodadi", "Waru");
   assert.equal(lain.status, "not_found");
   assert.equal(lain.similar.length, 3);
@@ -42,7 +41,7 @@ test("nama yang tidak persis tidak ditebak, hanya disarankan", async () => {
 test("0 catatan, di luar cakupan, dan gagal dibaca adalah tiga jawaban yang berbeda", async () => {
   atur();
   const kosong = await cek("Kedungbanteng");
-  assert.deepEqual([kosong.covered, kosong.record_count, kosong.records], [true, 0, []]);
+  assert.deepEqual([kosong.covered, kosong.record_count, kosong.records], [true, 0, undefined]);
   assert.match(kosong.records_meaning, /^No record found\. This does not mean the village has never flooded\.$/);
   atur({ kejadian: { tercakup: false, catatan: [], sekitar: [] } });
   const luar = await cek("Geger");
@@ -52,7 +51,7 @@ test("0 catatan, di luar cakupan, dan gagal dibaca adalah tiga jawaban yang berb
     atur({ kejadian });
     const gagal = await cek("Kedungbanteng");
     assert.equal(gagal.status, "found");
-    assert.deepEqual([gagal.covered, gagal.record_count, gagal.records], [null, null, null]);
+    assert.deepEqual([gagal.covered, gagal.record_count, gagal.records], [undefined, undefined, undefined]);
     assert.match(gagal.records_error, /could not be read/);
     assert.equal(gagal.rain.level, "normal");
   }
@@ -85,10 +84,9 @@ test("catatan: paling banyak 10, dengan sumber, dan angka sekecamatan tidak jadi
   assert.equal(r.records.length, 10);
   assert.match(r.records_meaning, /not a number of floods.*10 newest/);
   assert.deepEqual(r.records.slice(0, 4).map((c) => c.water_height), ["10–40 cm", "About 20 cm", "Up to 30 cm", "From 10 cm"]);
-  assert.match(r.records[4].water_height, /^Not stated for this village/);
-  assert.equal(r.records[4].district_range, "30–60 cm");
-  assert.equal(r.records[5].water_height, "Not stated by the source");
-  assert.deepEqual(r.records[0], { date: "2026-01-31", weekday: "Saturday", water_height: "10–40 cm", district_range: null, source: "Contoh", url: "https://contoh.example/berita", verified: true, note: "Isi" });
+  assert.deepEqual([r.records[4].water_height, r.records[4].district_range], [undefined, "30–60 cm"]);
+  assert.deepEqual(r.records[5], { date: "2026-01-26", source: "Contoh", url: "https://contoh.example/berita", verified: false }); // "belum dicek" tetap dikirim
+  assert.deepEqual(r.records[0], { date: "2026-01-31", water_height: "10–40 cm", source: "Contoh", url: "https://contoh.example/berita", verified: true, note: "Isi" });
   assert.deepEqual(r.nearby_villages, [{ village: "Banjarasri", record_count: 6 }]);
   assert.match(r.page_url, /\/#cek\/35\.15\.06\.2010$/);
   assert.match(r.today.date, /^\d{4}-\d{2}-\d{2}$/);
