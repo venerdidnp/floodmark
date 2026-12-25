@@ -72,37 +72,39 @@ Catatan banjir tidak dipakai untuk status siaga atau notifikasi. Itu hanya dari 
 
 ## Tanya floodmark
 
-Menu **Tanya** membuka asisten yang bisa mengecek catatan banjir dan hujan di satu desa, memberi langkah siaga, dan membuka satu desa di halaman. Pengunjung bisa langsung bertanya tanpa kunci. AI-nya Google Gemini, dipanggil lewat server floodmark memakai kunci pemilik situs.
+Menu **Tanya** membuka asisten yang bisa mengecek catatan banjir dan hujan di satu desa, memberi langkah siaga, dan membuka satu desa di halaman. Pengunjung bisa langsung bertanya tanpa kunci. AI-nya model gpt-oss di Groq, dipanggil lewat server floodmark memakai kunci pemilik situs.
 
 Asistennya sendiri jalan di browser pengunjung. Server hanya menambahkan kunci lalu meneruskan percakapan. Asisten tidak menentukan status siaga. Peringatan di halaman tetap dari aturan di `backend/src/status.ts`.
 
 ### Menyalakan AI bawaan
 
-1. Buat kunci di https://aistudio.google.com/apikey. Batasi kuncinya supaya hanya bisa dipakai untuk Gemini API.
+1. Buat kunci di https://console.groq.com/keys
 2. Salin contoh pengaturannya: `cp backend/.env.example backend/.env`
 3. Buka `backend/.env` dan isi `AI_KEY`. Jangan commit file ini. Git sudah mengabaikannya.
 4. Nyalakan ulang servernya, baik `npm run dev` maupun `npm start`. File ini hanya dibaca saat server mulai.
 
 | Variabel | Arti | Kalau kosong |
 |---|---|---|
-| `AI_KEY` | Kunci API Gemini | AI bawaan mati, bagian lain tetap jalan |
-| `AI_URL` | Alamat penyedia, format OpenAI | Gemini |
-| `AI_MODEL` | Model utama | `gemini-3.8-flash` |
-| `AI_MODEL_CADANGAN` | Dipakai berurutan saat model utama sibuk, dipisah koma | Tanpa cadangan. Kalau barisnya tidak ada, dipakai dua model di `.env.example` |
+| `AI_KEY` | Kunci API Groq | AI bawaan mati, bagian lain tetap jalan |
+| `AI_URL` | Alamat penyedia, format OpenAI | Groq |
+| `AI_MODEL` | Model utama | `openai/gpt-oss-120b` |
+| `AI_MODEL_CADANGAN` | Dipakai berurutan saat model utama sibuk, dipisah koma | Tanpa cadangan. Kalau barisnya tidak ada, dipakai `openai/gpt-oss-20b` |
 | `AI_BATAS_HARIAN` | Panggilan ke penyedia per hari (WIB) untuk seluruh server. `0` berarti tidak boleh ada panggilan | `300` |
 
-Di server hosting, isi variabel yang sama di pengaturan hosting, bukan lewat file. Nilai dari hosting tidak ditimpa `.env`. Kalau `AI_URL` diganti ke penyedia lain, ganti juga nama Google Gemini di `frontend/index.html` supaya penjelasannya tetap benar.
+Di server hosting, isi variabel yang sama di pengaturan hosting, bukan lewat file. Nilai dari hosting tidak ditimpa `.env`. Kalau `AI_URL` diganti ke penyedia lain, ganti juga penjelasan soal Groq di `frontend/index.html` supaya penjelasannya tetap benar.
 
 ### Batas pemakaian
 
 - 30 panggilan per 10 menit per IP. Satu pertanyaan bisa memakai 2 sampai 4 panggilan.
 - `AI_BATAS_HARIAN` panggilan per hari. Percobaan ulang dan model cadangan ikut dihitung.
-- Satu permintaan paling besar 200 KB, paling lama 60 detik, dan jawabannya paling panjang 8192 token.
+- Satu permintaan paling besar 200 KB, paling lama 60 detik, dan jawabannya paling panjang 2048 token.
 - Hanya menerima permintaan dari halaman floodmark sendiri. Ini menahan web lain, tapi tidak menahan skrip yang memalsukan asalnya.
 
-Hitungannya ada di memori, jadi mulai dari nol lagi setiap server dinyalakan ulang. Karena itu, pasang juga batas di sisi Google. Setelah di-deploy, pastikan server melihat IP pengunjung yang asli, bukan IP proxy hosting. Kalau tidak, semua pengunjung berbagi satu jatah per IP.
+Hitungannya ada di memori, jadi mulai dari nol lagi setiap server dinyalakan ulang. Setelah di-deploy, pastikan server melihat IP pengunjung yang asli, bukan IP proxy hosting. Kalau tidak, semua pengunjung berbagi satu jatah per IP.
 
-### Data yang dikirim ke Google
+Groq juga punya batas sendiri. Untuk `gpt-oss-120b` dan `gpt-oss-20b`, [daftarnya](https://console.groq.com/docs/rate-limits) menyebut 10 panggilan dan 8.000 token per menit, serta 100 panggilan dan 200.000 token per hari, dihitung per model. Batas akunmu ada di https://console.groq.com/settings/limits. Biasanya batas ini habis lebih dulu daripada `AI_BATAS_HARIAN`. Kalau habis, pengunjung melihat pesan bahwa AI sedang ramai.
+
+### Data yang dikirim ke Groq
 
 - Pesan pengunjung dan percakapan di panel itu.
 - Hasil pengecekan yang dipakai untuk menjawab: nama desa, catatan banjir dan sumbernya, status hujan, atau langkah siaga.
@@ -110,11 +112,11 @@ Hitungannya ada di memori, jadi mulai dari nol lagi setiap server dinyalakan ula
 
 Lokasi GPS, IP, dan desa yang disimpan pengunjung tidak ikut dikirim, kecuali pengunjung menuliskannya sendiri. Server floodmark tidak menyimpan percakapan. Log hanya berisi waktu, model, status, dan lama proses.
 
-Di layanan Gemini gratis, Google boleh memakai percakapan untuk mengembangkan produknya, dan peninjau manusia bisa membacanya. [Ketentuannya](https://ai.google.dev/gemini-api/terms) juga membatasi umur dan wilayah pengunjung, jadi baca dulu sebelum situsnya dibuka untuk umum.
+Groq [tidak memakai percakapan untuk melatih model](https://console.groq.com/docs/legal/services-agreement). Biasanya percakapan juga tidak disimpan, tapi [bisa dicatat sampai 30 hari](https://console.groq.com/docs/your-data) di Amerika Serikat untuk memeriksa gangguan atau penyalahgunaan. Pencatatan itu bisa dimatikan lewat Zero Data Retention di https://console.groq.com/settings/data-controls. Ketentuan Groq juga mengatur umur pengguna dan pemakaian berisiko tinggi, jadi baca dulu sebelum situsnya dibuka untuk umum.
 
 ### Mencabut kunci
 
-1. Hapus kuncinya di https://aistudio.google.com/api-keys atau https://console.cloud.google.com/apis/credentials. Ini yang benar-benar mematikan kunci.
+1. Hapus kuncinya di https://console.groq.com/keys. Ini yang benar-benar mematikan kunci.
 2. Kosongkan `AI_KEY` di `backend/.env` atau di pengaturan hosting, lalu nyalakan ulang servernya.
 
 Kalau kunci pernah bocor, langsung hapus dan buat yang baru.
