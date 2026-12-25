@@ -11,6 +11,26 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Di luar #root supaya percakapannya tidak ikut dirender ulang. Id dan data-ns-slot dipakai runtime/. -->
+    <section id="assistant" class="tanya" aria-labelledby="assistant-heading" hidden>
+      <header>
+        <h2 id="assistant-heading" tabindex="-1">Tanya floodmark</h2>
+        <button type="button" class="ikon-tombol" data-tanya="tutup" aria-label="Tutup"><svg class="ikon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+      </header>
+      <button type="button" class="tombol darurat" data-tanya="bantuan">Minta bantuan</button>
+      <div class="tanya-isi">
+        <p>Tanya catatan banjir desa, hujan dari BMKG, atau langkah siaga. Pesanmu dikirim ke penyedia AI yang kamu pilih. Ini bukan layanan darurat. Dalam bahaya, hubungi <a href="tel:112">112</a>.</p>
+        <p lang="en">Ask about village flood records, BMKG rain status or preparedness steps. Your messages go to the AI provider you choose. This is not an emergency service. In danger, call <a href="tel:112">112</a>.</p>
+        <p id="assistant-status" role="status">Menghubungkan… Kalau tulisan ini tidak berubah, asistennya gagal dimuat. / Connecting… If this message stays, the assistant could not load.</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div data-ns-slot="settings"></div>
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+      </div>
+    </section>
     <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/site.js"></script>
   </body>
 </html>

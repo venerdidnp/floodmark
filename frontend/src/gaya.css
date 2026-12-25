@@ -72,12 +72,13 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
 /* Navigasi */
 .bawah { position: sticky; bottom: 0; z-index: 5; display: flex; background: var(--permukaan); border-top: 1px solid var(--garis); padding: 8px 8px max(10px, env(safe-area-inset-bottom)); }
-.bawah a { flex: 1; display: grid; justify-items: center; gap: 2px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--redup); text-decoration: none; }
-.bawah span { padding: 4px 18px; border-radius: 16px; } .bawah [aria-current] { color: var(--utama); } .bawah [aria-current] span { background: var(--utama-lembut); }
+.bawah > * { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 0; border: 0; background: none; font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; color: var(--redup); text-decoration: none; }
+.bawah span { padding: 4px 16px; border-radius: 16px; } .bawah [aria-current] { color: var(--utama); } .bawah [aria-current] span { background: var(--utama-lembut); }
+@media (max-width: 359px) { .bawah { padding-inline: 2px; } .bawah > * { font-size: 12px; } }
 .kepala { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 10px 24px; background: var(--permukaan); border-bottom: 1px solid var(--garis); }
 .merek { font-size: 22px; font-weight: 700; letter-spacing: -.01em; text-decoration: none; } .kepala nav { display: flex; gap: 4px; }
-.kepala nav a { padding: 8px 16px; border-radius: 10px; font-weight: 600; color: var(--redup); text-decoration: none; } .kepala nav a span { display: none; }
-.kepala nav a:hover { color: var(--tinta); } .kepala nav [aria-current] { background: var(--utama-lembut); color: var(--utama); } .kepala .tombol { min-height: 44px; padding: 8px 18px; }
+.kepala nav > * { padding: 8px 16px; border: 0; border-radius: 10px; background: none; font-weight: 600; color: var(--redup); text-decoration: none; } .kepala nav span { display: none; }
+.kepala nav > :hover { color: var(--tinta); } .kepala nav [aria-current], .kepala nav [aria-expanded="true"] { background: var(--utama-lembut); color: var(--utama); } .kepala .tombol { min-height: 44px; padding: 8px 18px; }
 
 /* Peta */
 .peta { position: relative; width: 100%; height: 100%; background: #e7ede6; } .peta-gl { position: absolute !important; inset: 0; }
@@ -111,6 +112,22 @@ dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); 
 .dialog-isi { display: grid; gap: 14px; padding: 16px 20px 20px; } .dialog-isi header { display: flex; align-items: center; justify-content: space-between; margin-right: -10px; } .dialog-isi h2 { font-size: 22px; line-height: 28px; font-weight: 700; }
 .nomor { display: grid; gap: 8px; } .nomor .tombol { justify-content: flex-start; text-align: left; } .nomor span { flex: 1; } .nomor b { font-size: 20px; } .ruang-cari { min-height: 340px; }
 
+/* Panel Tanya. Warna --ns-* dipakai runtime/, yang menulis gayanya sendiri untuk .ns-* */
+.tanya { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--permukaan); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); } .tanya[hidden] { display: none; }
+.tanya > header { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--garis); } .tanya > header h2 { font-size: 22px; line-height: 28px; font-weight: 700; outline: 0; }
+.tanya > .tombol { flex: none; min-height: 44px; margin: 10px 16px 0; padding-block: 8px; }
+.tanya-isi, #agent-app { display: flex; flex-direction: column; gap: 10px; } .tanya-isi > *, #agent-app > * { flex: none; }
+.tanya-isi { flex: 1; min-height: 0; container-type: size; overflow: auto; overscroll-behavior: contain; padding: 12px 16px; font-size: 14px; line-height: 20px; }
+.tanya-isi > [lang="en"] { color: var(--redup); } #assistant-status { font-weight: 600; }
+#agent-app { --ns-font: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif; --ns-bg: var(--permukaan); --ns-fg: var(--tinta); --ns-primary: var(--utama); --ns-accent: var(--utama); --ns-border: var(--garis); --ns-panelbg: var(--permukaan); --ns-msgbg: var(--latar); --ns-muted: var(--redup); }
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: max(320px, 100cqh - 24px); scroll-margin-top: 12px; } #agent-app [data-ns-slot="chat"] > .ns-chat { min-height: 0; }
+#agent-app .ns-header { flex-wrap: wrap; } #agent-app .ns-title { display: none; } #agent-app .ns-llmbadge { margin: 0 auto 0 0; }
+#agent-app summary { display: revert; list-style: revert; min-height: 0; padding: 12px 10px; font-size: 14px; } #agent-app summary::-webkit-details-marker { display: revert; }
+#agent-app :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 16px; min-height: 44px; color: var(--tinta); } #agent-app button { min-height: 44px; }
+#agent-app :is(.ns-settings, .ns-settings-body, .ns-settings-body button, .ns-hint, .ns-key-providers small, .ns-action-status) { font-size: 14px !important; line-height: 20px; }
+#agent-app .ns-key-providers a { min-height: 44px; } #agent-app .ns-msg { max-width: 92%; overflow-wrap: break-word; } #agent-app .ns-rich :is(ul, ol) { list-style: revert; padding-left: 20px; } #agent-app .ns-w-choice { color: var(--tinta); }
+@media (max-width: 959px) { body:has(.tanya:not([hidden])) { overflow: hidden; } }
+
 @media (min-width: 960px) {
   .app { height: 100dvh; } main { min-height: 0; overflow: auto; }
   .belah { flex: 1; min-height: 0; display: grid; grid-template-columns: 420px minmax(0, 1fr); } .kiri { overflow: auto; } .kanan { position: relative; }
@@ -118,5 +135,11 @@ dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); 
   aside.apung { position: absolute; top: 24px; right: 24px; width: 328px; max-height: calc(100% - 150px); z-index: 2; gap: 20px; overflow-y: auto; scrollbar-width: thin; } .apung .kartu { padding: 0; }
   .layar-peta .lembar { position: absolute; top: 90px; left: 16px; width: 360px; margin: 0; border-radius: 16px; } .peta-atas { width: 420px; right: auto; }
   .layar-peta .maplibregl-ctrl-bottom-right, .layar-peta .maplibregl-ctrl-bottom-left { bottom: 0; } .isi.sempit { padding-top: 32px; }
+  .tanya { inset: var(--atas, 65px) 0 0 auto; width: 400px; z-index: 4; padding: 0; border-left: 1px solid var(--garis); } .tanya > .tombol { display: none; } .app[data-tanya] main { margin-right: 400px; }
+}
+/* Dengan panel terbuka, peta di Beranda terlalu sempit di laptop biasa. Catatan banjirnya pindah ke bawah status. */
+@media (min-width: 960px) and (max-width: 1439px) {
+  .app[data-tanya] .belah { display: block; overflow: auto; } .app[data-tanya] .kiri { overflow: visible; } .app[data-tanya] .kanan > .peta { display: none; }
+  .app[data-tanya] aside.apung { position: static; width: auto; max-height: none; margin: 0 16px 24px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

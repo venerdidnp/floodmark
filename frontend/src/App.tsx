@@ -13,6 +13,7 @@ import { Beranda } from "./layar/Beranda";
 import { CekLokasi } from "./layar/CekLokasi";
 import { LayarPeta } from "./layar/LayarPeta";
 import { Panduan } from "./layar/Panduan";
+import { useTanya } from "./tanya";
 
 const MENU: { id: string; nama: string; ikon: NamaIkon }[] = [
   { id: "beranda", nama: "Beranda", ikon: "beranda" }, { id: "peta", nama: "Peta", ikon: "peta" },
@@ -34,6 +35,7 @@ export function App() {
   const terakhir = useRef("");
   const [dialog, setDialog] = useState<"bantuan" | "desa" | "notif" | null>(null);
   const lebar = useLayarLebar();
+  const tanya = useTanya(lebar, () => setDialog("bantuan"));
   const { status, gagal } = useStatus(desa);
   const letak = letakDesa(desa, status);
   const rumah: Titik | null = letak && { nama: desa.desa, lat: letak.lat, lon: letak.lon, desa };
@@ -60,7 +62,7 @@ export function App() {
     return d;
   };
 
-  useEffect(() => { window.floodmark = { bukaDesa, bacaLayar: () => ({ layar: dariAlamat(), desaDibuka: dipilih, tertutupPanel: !lebar }) }; });
+  useEffect(() => { window.floodmark = { bukaDesa, bacaLayar: () => ({ layar: dariAlamat(), desaDibuka: dipilih, tertutupPanel: tanya.buka && !lebar }) }; });
   useEffect(() => {
     // #cek/<adm4> adalah tautan ke satu desa. Setelah dibuka, alamatnya kembali ke #cek.
     const tautan = () => { const adm4 = /^#cek\/(.+)/.exec(location.hash)?.[1]; if (adm4) { history.replaceState(null, "", "#cek"); bukaDesa(adm4); } };
@@ -75,13 +77,17 @@ export function App() {
     </div>
   );
   const beranda = <Beranda {...{ status, gagal, kejadian, kejadianGagal, riwayat, riwayatGagal, lebar }} onBantuan={() => setDialog("bantuan")} onPeta={() => { pindahTitik(rumah); buka("peta"); }} />;
-  const menu = MENU.map((m) => <a key={m.id} href={`#${m.id}`} aria-current={layar === m.id ? "page" : undefined}><span><Ikon nama={m.ikon} /></span>{m.nama}</a>);
+  const menu = <>
+    {MENU.map((m) => <a key={m.id} href={`#${m.id}`} aria-current={layar === m.id ? "page" : undefined}><span><Ikon nama={m.ikon} /></span>{m.nama}</a>)}
+    <button ref={tanya.tombol} type="button" aria-label="Ask floodmark" aria-controls="assistant" aria-expanded={tanya.buka} onClick={() => tanya.ganti(!tanya.buka)}><span><Ikon nama="obrolan" /></span>Tanya</button>
+  </>;
+  const tertutup = tanya.buka && !lebar; // di HP panelnya menutupi seluruh layar
 
   return (
-    <div className="app" data-tingkat={tingkat} data-layar={layar}>
+    <div className="app" data-tingkat={tingkat} data-layar={layar} data-tanya={tanya.buka || undefined}>
       {simulasi && <p className="simulasi">Mode simulasi. Status ini bukan keadaan sebenarnya. <a href={location.pathname}>Keluar</a></p>}
       {lebar && <header className="kepala"><a className="merek" href="#beranda">Siaga Banjir</a><nav aria-label="Menu utama">{menu}</nav><button className="tombol darurat" onClick={() => setDialog("bantuan")}><Ikon nama="telepon" ukuran={20} />Minta bantuan</button></header>}
-      <main>
+      <main inert={tertutup}>
         {layar === "beranda" && (lebar
           ? <div className="belah">
               <div className="kiri">{bilah}{beranda}</div>
@@ -98,7 +104,7 @@ export function App() {
         {layar === "cek" && <CekLokasi key={desa.adm4} titik={titik ?? rumah} desa={desa} dipilih={dipilih} letakGagal={dipilih ? pilihGagal : letakGagal} onPilih={pilihDesa} onSimpan={gantiDesa} />}
         {layar === "panduan" && <Panduan />}
       </main>
-      {!lebar && <nav className="bawah" aria-label="Menu utama">{menu}</nav>}
+      {!lebar && <nav className="bawah" aria-label="Menu utama" inert={tertutup}>{menu}</nav>}
       {dialog === "bantuan" && <DialogBantuan onTutup={() => setDialog(null)} />}
       {dialog === "desa" && <Dialog judul="Pilih lokasimu" onTutup={() => setDialog(null)}><div className="ruang-cari"><CariDesa onPilih={gantiDesa} /></div></Dialog>}
       {dialog === "notif" && <DialogNotif onTutup={() => setDialog(null)} />}
