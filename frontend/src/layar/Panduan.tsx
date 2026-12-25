@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DaftarLangkah } from "../komponen/Bagian";
 import { Ikon } from "../komponen/Ikon";
-import { NOMOR, PANDUAN } from "../teks";
+import { NOMOR, PANDUAN, SUMBER } from "../teks";
 
 export function Panduan() {
   const [dibaca, setDibaca] = useState("");
@@ -27,7 +27,7 @@ export function Panduan() {
         ))}
       </div>
       <div className="tiga">{NOMOR.map((n) => <a key={n.nomor} className="tombol darurat" href={`tel:${n.nomor}`} aria-label={`Telepon ${n.nama} ${n.nomor}`}><Ikon nama="telepon" ukuran={20} />{n.nomor}</a>)}</div>
-      <p className="kecil redup">Isi panduan mengacu pada <a href="https://sma.kemdikbud.go.id/data/files/buku/Buku_Saku_Siaga_Bencana_bnpb_2019.pdf" target="_blank" rel="noreferrer">Buku Saku BNPB</a>. Aplikasi ini pelengkap. Ikuti selalu arahan petugas di lapangan.</p>
+      <p className="kecil redup">Isi panduan mengacu pada <a href={SUMBER} target="_blank" rel="noreferrer">Buku Saku BNPB</a>. Aplikasi ini pelengkap. Ikuti selalu arahan petugas di lapangan.</p>
     </div>
   );
 }

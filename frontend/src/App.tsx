@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import type { Desa, Titik } from "./api";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { ambilStatus, cariDesa, type Desa, type Titik } from "./api";
 import { letakDesa, simulasi, useDesa, useKejadian, useLayarLebar, useRiwayat, useStatus } from "./data";
 import { Bagian, RiwayatSatelit } from "./komponen/Bagian";
 import { CariDesa } from "./komponen/CariDesa";
@@ -17,12 +18,20 @@ const MENU: { id: string; nama: string; ikon: NamaIkon }[] = [
   { id: "beranda", nama: "Beranda", ikon: "beranda" }, { id: "peta", nama: "Peta", ikon: "peta" },
   { id: "cek", nama: "Cek lokasi", ikon: "cari" }, { id: "panduan", nama: "Panduan", ikon: "panduan" },
 ];
-const dariAlamat = () => MENU.find((m) => `#${m.id}` === location.hash)?.id ?? "beranda";
+const dariAlamat = () => MENU.find((m) => `#${m.id}` === location.hash.split("/")[0])?.id ?? "beranda";
+
+declare global {
+  /** Dipakai site-actions.js, yang tidak bisa mengimpor kode React. */
+  interface Window { floodmark?: { bacaLayar(): { layar: string; desaDibuka: Desa | null; tertutupPanel: boolean }; bukaDesa(adm4: string): Promise<Desa | null> } }
+}
 
 export function App() {
   const [layar, setLayar] = useState(dariAlamat);
   const [desa, simpanDesa] = useDesa();
   const [titik, setTitik] = useState<Titik | null>(null);
+  const [dipilih, setDipilih] = useState<Desa | null>(null); // desa yang dibuka di Cek lokasi, bukan lokasi tersimpan
+  const [pilihGagal, setPilihGagal] = useState(false);
+  const terakhir = useRef("");
   const [dialog, setDialog] = useState<"bantuan" | "desa" | "notif" | null>(null);
   const lebar = useLayarLebar();
   const { status, gagal } = useStatus(desa);
@@ -34,9 +43,30 @@ export function App() {
   const riwayatGagal = gagalMuat || letakGagal;
   const tingkat = status?.tingkat ?? "tidak-diketahui";
 
-  useEffect(() => { const f = () => { setLayar(dariAlamat()); scrollTo(0, 0); }; addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   const buka = (id: string) => { location.hash = id; };
-  const gantiDesa = (d: Desa) => { simpanDesa(d); setTitik(null); setDialog(null); buka("beranda"); };
+  const pindahTitik = (t: Titik | null) => { terakhir.current = ""; setDipilih(null); setTitik(t); };
+  const gantiDesa = (d: Desa) => { simpanDesa(d); pindahTitik(null); setDialog(null); buka("beranda"); };
+  const pilihDesa = async (d: Desa) => {
+    terakhir.current = d.adm4; setPilihGagal(false); setDipilih(d);
+    const l = (await ambilStatus(d.adm4).catch(() => null))?.lokasi;
+    if (terakhir.current !== d.adm4) return; // sudah pindah ke desa lain
+    if (l) setTitik({ nama: d.desa, lat: l.lat, lon: l.lon, desa: d }); else setPilihGagal(true);
+  };
+  const bukaDesa = async (adm4: string) => {
+    const d = (await cariDesa(adm4).catch(() => [])).find((x) => x.adm4 === adm4);
+    if (!d) return null;
+    flushSync(() => { pilihDesa(d); });
+    buka("cek");
+    return d;
+  };
+
+  useEffect(() => { window.floodmark = { bukaDesa, bacaLayar: () => ({ layar: dariAlamat(), desaDibuka: dipilih, tertutupPanel: !lebar }) }; });
+  useEffect(() => {
+    // #cek/<adm4> adalah tautan ke satu desa. Setelah dibuka, alamatnya kembali ke #cek.
+    const tautan = () => { const adm4 = /^#cek\/(.+)/.exec(location.hash)?.[1]; if (adm4) { history.replaceState(null, "", "#cek"); bukaDesa(adm4); } };
+    const f = () => { setLayar(dariAlamat()); scrollTo(0, 0); tautan(); };
+    tautan(); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f);
+  }, []);
 
   const bilah = (
     <div className="bilah">
@@ -44,7 +74,7 @@ export function App() {
       <button className="ikon-tombol" aria-label="Atur notifikasi" onClick={() => setDialog("notif")}><Ikon nama="lonceng" /></button>
     </div>
   );
-  const beranda = <Beranda {...{ status, gagal, kejadian, kejadianGagal, riwayat, riwayatGagal, lebar }} onBantuan={() => setDialog("bantuan")} onPeta={() => { setTitik(rumah); buka("peta"); }} />;
+  const beranda = <Beranda {...{ status, gagal, kejadian, kejadianGagal, riwayat, riwayatGagal, lebar }} onBantuan={() => setDialog("bantuan")} onPeta={() => { pindahTitik(rumah); buka("peta"); }} />;
   const menu = MENU.map((m) => <a key={m.id} href={`#${m.id}`} aria-current={layar === m.id ? "page" : undefined}><span><Ikon nama={m.ikon} /></span>{m.nama}</a>);
 
   return (
@@ -64,8 +94,8 @@ export function App() {
               </div>
             </div>
           : <>{bilah}{beranda}</>)}
-        {layar === "peta" && <LayarPeta titik={titik ?? rumah} onPilih={setTitik} onRinci={() => { setTitik(titik ?? rumah); buka("cek"); }} />}
-        {layar === "cek" && <CekLokasi key={desa.adm4} titik={titik ?? rumah} desa={desa} letakGagal={letakGagal} onTitik={setTitik} onSimpan={gantiDesa} />}
+        {layar === "peta" && <LayarPeta titik={titik ?? rumah} onPilih={pindahTitik} onRinci={() => { pindahTitik(titik ?? rumah); buka("cek"); }} />}
+        {layar === "cek" && <CekLokasi key={desa.adm4} titik={titik ?? rumah} desa={desa} dipilih={dipilih} letakGagal={dipilih ? pilihGagal : letakGagal} onPilih={pilihDesa} onSimpan={gantiDesa} />}
         {layar === "panduan" && <Panduan />}
       </main>
       {!lebar && <nav className="bawah" aria-label="Menu utama">{menu}</nav>}

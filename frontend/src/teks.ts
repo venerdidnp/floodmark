@@ -1,6 +1,8 @@
+import { PANDUAN as isiPanduan } from "../public/agent/panduan.js";
 import type { Catatan, Riwayat, Status, Tingkat } from "./api";
 import type { NamaIkon } from "./komponen/Ikon";
 import { jamWib, sebutHari, tanggalLengkap } from "./waktu";
+export { NOMOR, SUMBER } from "../public/agent/panduan.js";
 
 const besar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const NAMA_TINGKAT: Record<Tingkat, string> = { normal: "Normal", info: "Info", waspada: "Waspada", bahaya: "Bahaya", "tidak-diketahui": "Belum diketahui" };
@@ -43,40 +45,11 @@ export function ringkasCatatan(catatan: Catatan[]): string {
 
 export interface Langkah { ikon: NamaIkon; judul: string; isi: string }
 
-// Mengacu pada Buku Saku Tanggap Tangkas Tangguh Menghadapi Bencana, BNPB.
-// Isi ini menyangkut keselamatan. Jangan diubah tanpa mengecek sumbernya lagi.
-export const PANDUAN: { id: string; judul: string; ikon: NamaIkon; langkah: Langkah[] }[] = [
-  { id: "siap", judul: "Hujan lebat diperkirakan", ikon: "hujan", langkah: [
-    { ikon: "tas", judul: "Siapkan tas darurat", isi: "Isi untuk 3 hari: dokumen, obat, makanan, air minum, senter." },
-    { ikon: "dokumen", judul: "Naikkan barang penting", isi: "Dokumen, alat elektronik, dan kasur." },
-    { ikon: "motor", judul: "Pindahkan motor", isi: "Parkir di tempat yang lebih tinggi." },
-    { ikon: "baterai", judul: "Isi daya HP", isi: "Simpan nomor darurat dan nomor keluarga." } ] },
-  { id: "naik", judul: "Air mulai naik", ikon: "arus", langkah: [
-    { ikon: "listrik", judul: "Matikan listrik", isi: "Jangan sentuh sakelar atau alat listrik kalau badan sudah kena air." },
-    { ikon: "keluarga", judul: "Dahulukan yang rentan", isi: "Anak, lansia, ibu hamil, penyandang disabilitas, dan yang sakit." },
-    { ikon: "tas", judul: "Bawa tas darurat", isi: "Tinggalkan barang lain yang memperlambat." } ] },
-  { id: "mengungsi", judul: "Harus mengungsi", ikon: "naik", langkah: [
-    { ikon: "naik", judul: "Pergi ke tempat lebih tinggi", isi: "Ikuti arahan petugas kalau sudah ada perintah evakuasi." },
-    { ikon: "arus", judul: "Jangan berjalan di arus air", isi: "Kalau terpaksa lewat genangan yang tenang, cek pijakan dengan tongkat." },
-    { ikon: "motor", judul: "Jangan berkendara di banjir", isi: "Kalau air naik, tinggalkan kendaraan dan cari tempat tinggi." } ] },
-  { id: "terjebak", judul: "Terjebak di rumah", ikon: "beranda", langkah: [
-    { ikon: "naik", judul: "Naik ke tempat tertinggi yang aman", isi: "Bawa HP, senter, dan air minum." },
-    { ikon: "telepon", judul: "Minta bantuan", isi: "Hubungi 112 atau 115, sebutkan alamat dan jumlah orang." },
-    { ikon: "suara", judul: "Beri tanda", isi: "Pakai senter, peluit, atau kain terang supaya mudah terlihat." } ] },
-  { id: "surut", judul: "Air sudah surut", ikon: "centang", langkah: [
-    { ikon: "keluarga", judul: "Tunggu izin petugas", isi: "Pulang setelah dinyatakan boleh." },
-    { ikon: "listrik", judul: "Jangan langsung nyalakan listrik", isi: "Pastikan instalasi kering dan sudah diperiksa." },
-    { ikon: "arus", judul: "Jangan pakai air yang tercemar", isi: "Buang makanan yang terkena air banjir." } ] },
-];
+// Isinya ada di public/agent/panduan.js supaya dipakai agent juga.
+export const PANDUAN = isiPanduan as { id: string; judul: string; ikon: NamaIkon; langkah: Langkah[] }[];
 const ambil = (id: string) => PANDUAN.find((p) => p.id === id)!.langkah;
 export const LANGKAH: Partial<Record<Tingkat, { judul: string; langkah: Langkah[] }>> = {
   info: { judul: "Siapkan dari sekarang", langkah: ambil("siap") },
   waspada: { judul: "Lakukan sekarang", langkah: [ambil("siap")[2]!, ambil("siap")[1]!, ambil("siap")[3]!] },
   bahaya: { judul: "Ikuti urutan ini", langkah: [ambil("naik")[0]!, ambil("mengungsi")[0]!, ambil("mengungsi")[1]!] },
 };
-
-export const NOMOR = [
-  { nama: "Darurat umum", nomor: "112" },
-  { nama: "Basarnas (pencarian dan pertolongan)", nomor: "115" },
-  { nama: "BNPB", nomor: "117" },
-];

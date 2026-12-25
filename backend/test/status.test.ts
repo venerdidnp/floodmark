@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { berkasData } from "../src/berkas.js";
 import { bacaCuaca, bacaPeringatan } from "../src/bmkg.js";
 import { cariDesa } from "../src/lokasi.js";
 import { riwayatDiTitik } from "../src/riwayat.js";
@@ -48,4 +49,10 @@ test("riwayat genangan dibaca per titik", async () => {
 test("pencarian desa", () => {
   assert.equal(cariDesa("geger turi")[0]?.adm4, "35.24.21.2001");
   assert.deepEqual(cariDesa(" "), []);
+  assert.deepEqual(cariDesa("35.15.06.2010").map((d) => d.desa), ["Kedungbanteng"]);
+});
+test("setiap desa ketemu lewat namanya sendiri, dengan atau tanpa spasi", () => {
+  const semua = (JSON.parse(readFileSync(berkasData("lokasi.json"), "utf8")) as [string, string][]);
+  assert.ok(semua.length > 900);
+  for (const [adm4, nama] of semua) for (const kata of [nama, nama.replace(/[^a-z]/gi, "")]) assert.ok(cariDesa(kata).some((d) => d.adm4 === adm4), `${kata} (${adm4})`);
 });
