@@ -3,7 +3,9 @@ import { pipeline } from "node:stream/promises";
 import { setTimeout as jeda } from "node:timers/promises";
 import express from "express";
 
-const PER_IP = 30, JENDELA = 10 * 60_000, UKURAN = 200 * 1024, MAKS_TOKEN = 8192, JEDA_ULANG = 500;
+const PER_IP = 30, JENDELA = 10 * 60_000, UKURAN = 200 * 1024, JEDA_ULANG = 500;
+// Kuota gpt-oss di Groq 8.000 token per menit. Dibuat jauh di bawah itu, supaya tetap muat kalau jatah jawaban ikut dihitung.
+const MAKS_TOKEN = 2048;
 const SEMENTARA = new Set([429, 500, 502, 503, 504]);
 
 // Ditampilkan apa adanya di obrolan, paling panjang 300 huruf.
@@ -25,8 +27,8 @@ function pengaturan() {
   const { AI_KEY, AI_URL, AI_MODEL, AI_MODEL_CADANGAN, AI_BATAS_HARIAN } = process.env, batas = Number(AI_BATAS_HARIAN?.trim() || 300);
   return {
     kunci: AI_KEY?.trim() ?? "",
-    url: (AI_URL?.trim() || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/+$/, ""),
-    model: [...new Set([AI_MODEL?.trim() || "gemini-3.8-flash", ...(AI_MODEL_CADANGAN ?? "gemini-3.6-flash,gemini-3.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean)])],
+    url: (AI_URL?.trim() || "https://api.groq.com/openai/v1").replace(/\/+$/, ""),
+    model: [...new Set([AI_MODEL?.trim() || "openai/gpt-oss-120b", ...(AI_MODEL_CADANGAN ?? "openai/gpt-oss-20b").split(",").map((m) => m.trim()).filter(Boolean)])],
     batas: Number.isFinite(batas) ? batas : 300,
   };
 }
@@ -38,7 +40,7 @@ function asalSendiri(req: express.Request) {
   try { return new URL(req.get("Origin") ?? "").host === req.host; } catch { return false; } // browser tidak mengirim Sec-Fetch-Site di http biasa
 }
 
-// Gemini menandatangani tool call dan menolak panggilan berikutnya kalau tandanya hilang. Tanda dari model lain belum tentu
+// Hanya terpakai kalau AI_URL diarahkan ke Gemini. Gemini menandatangani tool call dan menolak panggilan berikutnya kalau tandanya hilang. Tanda dari model lain belum tentu
 // diterima, jadi pertanyaan yang sama dilanjutkan model yang sama. Kalau terpaksa pindah, dipakai nilai pengganti resmi dari Google:
 // https://ai.google.dev/gemini-api/docs/thought-signatures
 const PENGGANTI = "skip_thought_signature_validator";
@@ -105,15 +107,18 @@ export function perantaraAi({ batasWaktu = 60_000 } = {}) {
       try {
         balasan = await fetch(`${url}/chat/completions`, {
           method: "POST", signal, redirect: "error", headers: { "Content-Type": "application/json", Authorization: `Bearer ${kunci}` },
-          body: JSON.stringify({ model: nama, messages: untukModel(messages, nama), ...(tools.length ? { tools, tool_choice: "auto" } : {}), stream: true, max_tokens: MAKS_TOKEN }),
+          body: JSON.stringify({ model: nama, messages: untukModel(messages, nama), ...(tools.length ? { tools, tool_choice: "auto" } : {}), stream: true, max_tokens: MAKS_TOKEN,
+            ...(nama.includes("gpt-oss") ? { reasoning_effort: "low" } : {}) }), // berpikir singkat, supaya hemat kuota
         });
-        pembaca = balasan.body!.getReader();
         if (!balasan.ok) {
+          // Groq menjawab 400 kalau modelnya salah menulis tool call, dan itu boleh diulang. Isi galatnya hanya dicocokkan di sini.
+          const salahTulis = balasan.status === 400 && (await balasan.text()).includes('"failed_generation"');
           catat(balasan.status);
-          pembaca.cancel().catch(() => {});
-          if (SEMENTARA.has(balasan.status)) continue;
-          return tolak(res, "gagal");
+          if (!balasan.bodyUsed) balasan.body?.cancel().catch(() => {});
+          if (salahTulis || SEMENTARA.has(balasan.status)) continue;
+          return tolak(res, balasan.status === 413 ? "besar" : "gagal");
         }
+        pembaca = balasan.body!.getReader();
         potongan = await pembaca.read(); // selama belum ada isi, masih boleh diulang atau dijawab dengan pesan
       } catch { catat(habisWaktu ? "habis-waktu" : signal.aborted ? "dibatalkan" : "tidak-tersambung"); continue; }
       res.set({ "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" });

@@ -16,7 +16,7 @@ test("panel Tanya ada di luar #root, tertutup dulu, dengan semua tempat yang dic
 });
 
 test("panel menjelaskan ke mana pesan dikirim dan bahwa ini bukan layanan darurat, dalam dua bahasa", () => {
-  for (const teks of ["Google Gemini lewat server floodmark", "bisa dipakai Google untuk mengembangkan produknya. Jangan tulis data pribadi", "bukan layanan darurat", "Google may use them to improve its products. Do not write personal data", "not an emergency service"]) assert.ok(html.includes(teks), teks);
+  for (const teks of ["dikirim ke Groq lewat server floodmark", "bisa disimpan Groq sampai 30 hari untuk menjaga layanannya. Jangan tulis data pribadi", "bukan layanan darurat", "Groq may keep them for up to 30 days to protect its service. Do not write personal data", "not an emergency service"]) assert.ok(html.includes(teks), teks);
   assert.equal(html.match(/href="tel:112"/g).length, 2);
 });
 

@@ -1,6 +1,7 @@
 // Penyedia AI diganti server tiruan, jadi tes ini tidak butuh kunci dan tidak memakai jatah.
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
 import { createServer, request, type IncomingHttpHeaders, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, afterEach, beforeEach, test } from "node:test";
@@ -53,7 +54,7 @@ test("kunci ditambahkan di server, model dan field lain dari browser diabaikan, 
   assert.equal(r.status, 200);
   assert.match(r.headers.get("content-type")!, /^text\/event-stream/);
   assert.equal(await r.text(), potong({ content: "Banjir " }) + potong({ content: "é 🌧" }) + "data: [DONE]\n\n");
-  assert.deepEqual(panggilan[0]!.isi, { model: "utama", messages, tools, tool_choice: "auto", stream: true, max_tokens: 8192 });
+  assert.deepEqual(panggilan[0]!.isi, { model: "utama", messages, tools, tool_choice: "auto", stream: true, max_tokens: 2048 });
   assert.equal(panggilan[0]!.headers.authorization, `Bearer ${KUNCI}`);
   assert.equal(panggilan[0]!.headers.cookie, undefined);
   assert.ok(!JSON.stringify([...r.headers]).includes("rahasia"), "header penyedia ikut terkirim");
@@ -80,6 +81,27 @@ test("penyedia sibuk: diulang sekali, lalu pindah ke cadangan berurutan", async 
 test("galat lain dari penyedia tidak diulang, dan isinya tidak diteruskan", async () => {
   const minta = await pasang();
   for (const status of [400, 401, 403, 404]) { panggilan = []; jawab = (res) => galat(res, status); await galatRapi(await minta(), 502, /AI bawaan sedang bermasalah/); assert.equal(panggilan.length, 1); }
+});
+test("Groq: tool call yang salah tulis diulang, permintaan yang terlalu besar tidak, dan gpt-oss berpikir singkat", async () => {
+  const minta = await pasang({ AI_MODEL: "openai/gpt-oss-120b", AI_MODEL_CADANGAN: "openai/gpt-oss-20b" });
+  jawab = (res) => { if (panggilan.length > 1) return lancar(res, { content: "ok" }); res.writeHead(400); res.end(JSON.stringify({ error: { message: ISI_GALAT, failed_generation: "rahasia" } })); };
+  assert.match(await (await minta()).text(), /ok/);
+  assert.deepEqual(panggilan.map((p) => [p.isi.model, p.isi.reasoning_effort]), [["openai/gpt-oss-120b", "low"], ["openai/gpt-oss-120b", "low"]]);
+  panggilan = []; jawab = (res) => galat(res, 413);
+  await galatRapi(await minta(), 413, /terlalu panjang/);
+  assert.equal(panggilan.length, 1);
+});
+test("tanpa AI_URL dan AI_MODEL dipakai nilai yang sama dengan .env.example", async (t) => {
+  const contoh = Object.fromEntries((await readFile(new URL("../.env.example", import.meta.url), "utf8")).split("\n").filter((b) => /^AI_/.test(b)).map((b) => b.split(/=(.*)/).slice(0, 2)));
+  assert.equal(contoh.AI_KEY, "");
+  const minta = await pasang(), tujuan: string[] = [], asliFetch = globalThis.fetch;
+  for (const k of ["AI_URL", "AI_MODEL", "AI_MODEL_CADANGAN"]) delete process.env[k];
+  t.mock.method(globalThis, "fetch", (async (url: string, init: RequestInit) => {
+    if (url.startsWith("http://127.0.0.1")) return asliFetch(url, init);
+    tujuan.push(`${url} ${JSON.parse(init.body as string).model}`); return new Response("", { status: 503 });
+  }) as typeof fetch);
+  await galatRapi(await minta(), 503, /AI sedang ramai/);
+  assert.deepEqual(tujuan, [contoh.AI_MODEL, contoh.AI_MODEL, ...contoh.AI_MODEL_CADANGAN.split(",")].map((m) => `${contoh.AI_URL}/chat/completions ${m}`));
 });
 test("setelah stream dimulai tidak diulang, dan putusnya sampai ke browser", async () => {
   jawab = (res) => { res.writeHead(200); res.write(potong({ content: "separuh" })); setTimeout(() => res.destroy(), 30); };
