@@ -7,6 +7,7 @@ import { kejadianDesa } from "./kejadian.js";
 import { cariDesa, cariKode } from "./lokasi.js";
 import { petaGenangan, riwayatDiTitik } from "./riwayat.js";
 import { hitungStatus } from "./status.js";
+import { sajikanWeb } from "./web.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -51,7 +52,7 @@ app.use("/api", (_req, res) => { res.status(404).json({ pesan: "Alamat API tidak
 
 // Setelah frontend di-build, satu server ini cukup untuk semuanya.
 const web = fileURLToPath(new URL("../../frontend/dist", import.meta.url));
-if (existsSync(web)) app.use(express.static(web));
+if (existsSync(web)) app.use(sajikanWeb(web));
 
 app.use(((err, _req, res, _next) => {
   console.error(err);
