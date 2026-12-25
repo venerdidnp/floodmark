@@ -9,6 +9,8 @@ export function CariDesa({ onPilih, isiAwal = "" }: { onPilih: (d: Desa) => void
   const [sorot, setSorot] = useState(0);
   const [ketik, setKetik] = useState(false);
 
+  // Ikut berganti kalau desanya dipilih dari luar kotak ini, misalnya dari daftar desa sekitar.
+  useEffect(() => { setKetik(false); setKata(isiAwal); }, [isiAwal]);
   useEffect(() => {
     if (!ketik || kata.trim().length < 2) { setHasil(null); return; }
     const batal = new AbortController();

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ambilRiwayat, ambilStatus, type Desa, type Riwayat, type Status, type Tingkat } from "./api";
+import { ambilKejadian, ambilRiwayat, ambilStatus, type Desa, type Kejadian, type Riwayat, type Status, type Tingkat } from "./api";
 import { isiPanel } from "./teks";
 
-const AWAL: Desa = { adm4: "35.24.21.2001", desa: "Geger", kecamatan: "Turi", kotkab: "Kabupaten Lamongan" };
+const AWAL: Desa = { adm4: "35.15.06.2010", desa: "Kedungbanteng", kecamatan: "Tanggulangin", kotkab: "Kabupaten Sidoarjo" };
 
 export function useDesa() {
   const [desa, setDesa] = useState<Desa>(() => {
@@ -93,6 +93,21 @@ export function useRiwayat(titik: { lat: number; lon: number } | null) {
   }, [kunci]);
   const cocok = hasil?.kunci === kunci && kunci !== "";
   return { riwayat: cocok ? hasil!.riwayat : null, gagal: cocok && hasil!.gagal };
+}
+
+/** Catatan banjir satu desa. adm4 null berarti titiknya tidak punya desa. */
+export function useKejadian(adm4: string | null) {
+  const [hasil, setHasil] = useState<{ adm4: string; kejadian: Kejadian | null; gagal: boolean } | null>(null);
+  useEffect(() => {
+    if (!adm4) return;
+    const batal = new AbortController();
+    ambilKejadian(adm4, batal.signal)
+      .then((kejadian) => setHasil({ adm4, kejadian, gagal: false }))
+      .catch(() => { if (!batal.signal.aborted) setHasil({ adm4, kejadian: null, gagal: true }); });
+    return () => batal.abort();
+  }, [adm4]);
+  const cocok = !!adm4 && hasil?.adm4 === adm4;
+  return { kejadian: cocok ? hasil!.kejadian : null, gagal: cocok && hasil!.gagal };
 }
 
 export function useLayarLebar() {

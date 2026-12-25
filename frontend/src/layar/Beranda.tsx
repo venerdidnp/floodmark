@@ -1,15 +1,19 @@
 import { useState } from "react";
-import type { Riwayat, Status } from "../api";
-import { Bagian, DaftarLangkah, GrafikTahun, LencanaContoh, TanpaRiwayat } from "../komponen/Bagian";
+import type { Kejadian, Riwayat, Status } from "../api";
+import { Bagian, DaftarLangkah, RiwayatSatelit } from "../komponen/Bagian";
+import { CatatanBanjir } from "../komponen/CatatanBanjir";
 import { kabari } from "../komponen/Dialog";
 import { Ikon, ikonCuaca } from "../komponen/Ikon";
 import { PanelStatus } from "../komponen/PanelStatus";
 import { LANGKAH } from "../teks";
 import { namaHari } from "../waktu";
 
-interface Props { status: Status | null; gagal: boolean; riwayat: Riwayat | null; riwayatGagal: boolean; lebar: boolean; onBantuan: () => void; onPeta: () => void }
+interface Props {
+  status: Status | null; gagal: boolean; kejadian: Kejadian | null; kejadianGagal: boolean; riwayat: Riwayat | null; riwayatGagal: boolean;
+  lebar: boolean; onBantuan: () => void; onPeta: () => void;
+}
 
-export function Beranda({ status, gagal, riwayat, riwayatGagal, lebar, onBantuan, onPeta }: Props) {
+export function Beranda({ status, gagal, kejadian, kejadianGagal, riwayat, riwayatGagal, lebar, onBantuan, onPeta }: Props) {
   const [pesan, setPesan] = useState("");
   const tingkat = status?.tingkat ?? "tidak-diketahui";
   const langkah = LANGKAH[tingkat];
@@ -27,17 +31,17 @@ export function Beranda({ status, gagal, riwayat, riwayatGagal, lebar, onBantuan
         {!bahaya && !!status?.hari.length && <Bagian judul="3 hari ke depan">
           <ul className="kartu hari">{status.hari.map((h) => <li key={h.tanggal}><strong>{namaHari(h.tanggal)}</strong><Ikon nama={ikonCuaca(h.keterangan)} ukuran={28} /><span>{h.keterangan}</span>{h.lebat && <em>Lebat</em>}</li>)}</ul>
         </Bagian>}
-        {!bahaya && !lebar && <Bagian judul="Riwayat genangan di sini">
-          <div className="kartu">
-            {riwayat?.tersedia ? <>
-              {riwayat.contoh && <LencanaContoh />}
-              <h3>{riwayat.total ? `${riwayat.total} kali sejak ${riwayat.tahun[0]!.tahun}` : "Belum ada yang terdeteksi"}</h3>
-              <GrafikTahun riwayat={riwayat} />
-            </> : <TanpaRiwayat riwayat={riwayat} gagal={riwayatGagal} />}
-            <button className="tombol sekunder" onClick={onPeta}><Ikon nama="peta" ukuran={20} />Lihat di peta</button>
-          </div>
-        </Bagian>}
-        {!bahaya && !lebar && <button className={`tombol ${tingkat === "waspada" ? "darurat" : "sekunder"}`} onClick={onBantuan}><Ikon nama="telepon" ukuran={20} />Minta bantuan</button>}
+        {/* Di laptop, catatan dan riwayat satelit ada di kartu di atas peta (App.tsx). */}
+        {!bahaya && !lebar && <>
+          <button className={`tombol ${tingkat === "waspada" ? "darurat" : "sekunder"}`} onClick={onBantuan}><Ikon nama="telepon" ukuran={20} />Minta bantuan</button>
+          <CatatanBanjir adaDesa kejadian={kejadian} gagal={kejadianGagal} />
+          <Bagian judul="Riwayat genangan dari satelit">
+            <div className="kartu">
+              <RiwayatSatelit riwayat={riwayat} gagal={riwayatGagal} />
+              <button className="tombol sekunder" onClick={onPeta}><Ikon nama="peta" ukuran={20} />Lihat di peta</button>
+            </div>
+          </Bagian>
+        </>}
       </div>
     </>
   );

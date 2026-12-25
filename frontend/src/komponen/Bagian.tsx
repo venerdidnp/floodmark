@@ -28,6 +28,13 @@ export function GrafikTahun({ riwayat }: { riwayat: Extract<Riwayat, { tersedia:
   );
 }
 
+/** Isi riwayat satelit di Beranda, sama untuk HP dan laptop. */
+export const RiwayatSatelit = ({ riwayat, gagal }: { riwayat: Riwayat | null; gagal: boolean }) => riwayat?.tersedia ? <>
+  {riwayat.contoh && <LencanaContoh />}
+  <h3>{riwayat.total ? `${riwayat.total} kali sejak ${riwayat.tahun[0]!.tahun}` : "Belum ada yang terdeteksi"}</h3>
+  <GrafikTahun riwayat={riwayat} />
+</> : <TanpaRiwayat riwayat={riwayat} gagal={gagal} />;
+
 /** Kalimat pengganti saat riwayat satelit tidak ada. */
 export function TanpaRiwayat({ riwayat, gagal }: { riwayat: Riwayat | null; gagal: boolean }) {
   if (gagal) return <p className="redup">Riwayat genangan gagal dimuat. Coba lagi sebentar.</p>;

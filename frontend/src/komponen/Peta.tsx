@@ -13,9 +13,10 @@ function penanda(nama: string, jenis: "pilih" | "evakuasi") {
   return el;
 }
 
-interface Props { titik: Titik | null; onPilih?: (t: Titik) => void; diam?: boolean; zoom?: number }
+/** `tepiKanan`: lebar kartu yang menutupi sisi kanan peta, supaya titiknya tetap di tengah bagian yang terlihat. */
+interface Props { titik: Titik | null; onPilih?: (t: Titik) => void; diam?: boolean; zoom?: number; tepiKanan?: number }
 
-export function Peta({ titik, onPilih, diam = false, zoom = 12.6 }: Props) {
+export function Peta({ titik, onPilih, diam = false, zoom = 12.6, tepiKanan = 0 }: Props) {
   const wadah = useRef<HTMLDivElement>(null);
   const peta = useRef<PetaGL | null>(null);
   const tanda = useRef<Marker | null>(null);
@@ -25,10 +26,11 @@ export function Peta({ titik, onPilih, diam = false, zoom = 12.6 }: Props) {
 
   useEffect(() => {
     const p = new PetaGL({
-      container: wadah.current!, style: GAYA, center: [titik?.lon ?? 112.4, titik?.lat ?? -7.07], zoom,
+      container: wadah.current!, style: GAYA, center: [titik?.lon ?? 112.74, titik?.lat ?? -7.50], zoom,
       interactive: !diam, attributionControl: { compact: false }, dragRotate: false, pitchWithRotate: false,
     });
     peta.current = p;
+    if (tepiKanan) p.setPadding({ right: tepiKanan });
     if (!diam) p.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
     let siap = false;
     p.on("error", () => { if (!siap) setGagal(true); });

@@ -1,21 +1,36 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ambilStatus, type Desa, type Titik } from "../api";
-import { useRiwayat } from "../data";
-import { DaftarLangkah, GrafikTahun, LencanaContoh, TanpaRiwayat } from "../komponen/Bagian";
+import { useKejadian, useRiwayat } from "../data";
+import { Bagian, DaftarLangkah, GrafikTahun, LencanaContoh, TanpaRiwayat } from "../komponen/Bagian";
 import { CariDesa } from "../komponen/CariDesa";
+import { CatatanBanjir } from "../komponen/CatatanBanjir";
 import { Peta } from "../komponen/Peta";
 import type { Langkah } from "../teks";
 
-interface Props { titik: Titik | null; desa: Desa; onTitik: (t: Titik) => void; onSimpan: (d: Desa) => void }
+interface Props { titik: Titik | null; desa: Desa; letakGagal: boolean; onTitik: (t: Titik) => void; onSimpan: (d: Desa) => void }
 
-export function CekLokasi({ titik, desa, onTitik, onSimpan }: Props) {
-  const { riwayat, gagal } = useRiwayat(titik);
+export function CekLokasi({ titik, desa, letakGagal, onTitik, onSimpan }: Props) {
   const [dipilih, setDipilih] = useState<Desa | null>(null);
-  const [pesan, setPesan] = useState("");
+  const [pilihGagal, setPilihGagal] = useState(false);
+  const terakhir = useRef("");
+  const judul = useRef<HTMLHeadingElement>(null);
+  // Catatan banjir tidak butuh letak, jadi desa yang dipilih langsung dipakai. Titik dari peta atau GPS memang tanpa desa.
+  const desaIni = dipilih ?? (titik ? titik.desa ?? null : desa);
+  // Riwayat satelit titik lama jangan sampai tampil di bawah nama desa yang baru dipilih.
+  const titikIni = dipilih && titik?.desa?.adm4 !== dipilih.adm4 ? null : titik;
+  const { kejadian, gagal: kejadianGagal } = useKejadian(desaIni?.adm4 ?? null);
+  const { riwayat, gagal } = useRiwayat(titikIni);
   const pilih = async (d: Desa) => {
-    setPesan(""); setDipilih(d);
+    terakhir.current = d.adm4; setPilihGagal(false); setDipilih(d);
     const l = (await ambilStatus(d.adm4).catch(() => null))?.lokasi;
-    if (l) onTitik({ nama: d.desa, lat: l.lat, lon: l.lon }); else setPesan("Letak desa ini belum bisa dibaca dari BMKG. Coba lagi sebentar.");
+    if (terakhir.current !== d.adm4) return; // sudah pindah ke desa lain
+    if (l) onTitik({ nama: d.desa, lat: l.lat, lon: l.lon, desa: d }); else setPilihGagal(true);
+  };
+  /** Desa sekitar pasti sekecamatan. Fokus pindah ke judul karena tombol yang diketuk ikut hilang. */
+  const bukaSekitar = (adm4: string, nama: string) => {
+    flushSync(() => { pilih({ ...desaIni!, adm4, desa: nama }); });
+    judul.current?.focus();
   };
   const ada = riwayat?.tersedia ? riwayat : null;
   const fakta: Langkah[] = [];
@@ -30,23 +45,26 @@ export function CekLokasi({ titik, desa, onTitik, onSimpan }: Props) {
   }
   return (
     <div className="isi sempit">
-      <CariDesa onPilih={pilih} isiAwal={titik?.nama === desa.desa ? `${desa.desa}, ${desa.kecamatan}` : ""} />
-      {pesan && <p role="status">{pesan}</p>}
-      {titik && <>
+      <CariDesa onPilih={pilih} isiAwal={desaIni ? `${desaIni.desa}, ${desaIni.kecamatan}` : ""} />
+      <div className="hasil">
+        <h1 ref={judul} tabIndex={-1}>{desaIni?.desa ?? titikIni?.nama}</h1>
+        {desaIni && <p className="redup">{desaIni.kecamatan}, {desaIni.kotkab.replace("Kabupaten ", "")}</p>}
+      </div>
+      <CatatanBanjir adaDesa={!!desaIni} kejadian={kejadian} gagal={kejadianGagal} onDesa={bukaSekitar} />
+      <Bagian judul="Riwayat genangan dari satelit">{titikIni ? <>
         <div className="hasil">
-          <p className="redup">{titik.nama}</p>
           {ada ? <>
-            <h1>{ada.total ? `Tergenang ${ada.total} kali` : "Belum ada genangan yang terdeteksi"}</h1>
+            <h3>{ada.total ? `Tergenang ${ada.total} kali` : "Belum ada genangan yang terdeteksi"}</h3>
             <p className="redup">{ada.total ? `Terlihat dari satelit sejak ${ada.tahun[0]!.tahun}.` : "Ini bukan jaminan bebas banjir."}</p>
             {ada.contoh && <LencanaContoh />}
           </> : <TanpaRiwayat riwayat={riwayat} gagal={gagal} />}
         </div>
         {ada && <div className="kartu"><GrafikTahun riwayat={ada} /></div>}
-        <div className="peta-kecil"><Peta titik={titik} diam zoom={13.2} /></div>
+        <div className="peta-kecil"><Peta titik={titikIni} diam zoom={13.2} /></div>
         {ada && <div className="kartu rapat"><DaftarLangkah langkah={fakta} /></div>}
         <p className="kecil redup">Hasil ini untuk satu titik, bukan seluruh desa. Genangan singkat di antara bangunan bisa tidak terlihat satelit, jadi tanyakan juga ke warga sekitar.</p>
-      </>}
-      {dipilih && dipilih.adm4 !== desa.adm4 && <button className="tombol utama" onClick={() => onSimpan(dipilih)}>Jadikan {dipilih.desa} lokasiku</button>}
+      </> : <p className="redup" role="status">{(dipilih ? pilihGagal : letakGagal) ? "Letak desa ini belum bisa dibaca dari BMKG. Coba lagi sebentar." : "Mencari letak desa…"}</p>}</Bagian>
+      {desaIni && desaIni.adm4 !== desa.adm4 && <button className="tombol utama" onClick={() => onSimpan(desaIni)}>Jadikan {desaIni.desa} lokasiku</button>}
     </div>
   );
 }

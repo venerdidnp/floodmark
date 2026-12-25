@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Desa, Titik } from "./api";
-import { letakDesa, simulasi, useDesa, useLayarLebar, useRiwayat, useStatus } from "./data";
-import { GrafikTahun, LencanaContoh, TanpaRiwayat } from "./komponen/Bagian";
+import { letakDesa, simulasi, useDesa, useKejadian, useLayarLebar, useRiwayat, useStatus } from "./data";
+import { Bagian, RiwayatSatelit } from "./komponen/Bagian";
 import { CariDesa } from "./komponen/CariDesa";
+import { CatatanBanjir } from "./komponen/CatatanBanjir";
 import { Dialog, DialogBantuan } from "./komponen/Dialog";
 import { Ikon, type NamaIkon } from "./komponen/Ikon";
 import { Legenda } from "./komponen/Legenda";
@@ -26,9 +27,11 @@ export function App() {
   const lebar = useLayarLebar();
   const { status, gagal } = useStatus(desa);
   const letak = letakDesa(desa, status);
-  const rumah = letak && { nama: desa.desa, lat: letak.lat, lon: letak.lon };
+  const rumah: Titik | null = letak && { nama: desa.desa, lat: letak.lat, lon: letak.lon, desa };
+  const { kejadian, gagal: kejadianGagal } = useKejadian(desa.adm4);
   const { riwayat, gagal: gagalMuat } = useRiwayat(rumah);
-  const riwayatGagal = gagalMuat || (!rumah && (gagal || !!status));
+  const letakGagal = !rumah && (gagal || !!status);
+  const riwayatGagal = gagalMuat || letakGagal;
   const tingkat = status?.tingkat ?? "tidak-diketahui";
 
   useEffect(() => { const f = () => { setLayar(dariAlamat()); scrollTo(0, 0); }; addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
@@ -41,7 +44,7 @@ export function App() {
       <button className="ikon-tombol" aria-label="Atur notifikasi" onClick={() => setDialog("notif")}><Ikon nama="lonceng" /></button>
     </div>
   );
-  const beranda = <Beranda {...{ status, gagal, riwayat, riwayatGagal, lebar }} onBantuan={() => setDialog("bantuan")} onPeta={() => { setTitik(rumah); buka("peta"); }} />;
+  const beranda = <Beranda {...{ status, gagal, kejadian, kejadianGagal, riwayat, riwayatGagal, lebar }} onBantuan={() => setDialog("bantuan")} onPeta={() => { setTitik(rumah); buka("peta"); }} />;
   const menu = MENU.map((m) => <a key={m.id} href={`#${m.id}`} aria-current={layar === m.id ? "page" : undefined}><span><Ikon nama={m.ikon} /></span>{m.nama}</a>);
 
   return (
@@ -53,20 +56,16 @@ export function App() {
           ? <div className="belah">
               <div className="kiri">{bilah}{beranda}</div>
               <div className="kanan">
-                <Peta key={desa.adm4 + !!rumah} titik={rumah} />
                 <aside className="kartu apung">
-                  {riwayat?.tersedia ? <>
-                    <h2>{riwayat.total ? `${riwayat.total} kali tergenang sejak ${riwayat.tahun[0]!.tahun}` : "Belum ada genangan yang terdeteksi"}</h2>
-                    {riwayat.contoh && <LencanaContoh />}
-                    <GrafikTahun riwayat={riwayat} />
-                  </> : <TanpaRiwayat riwayat={riwayat} gagal={riwayatGagal} />}
-                  <Legenda />
+                  <CatatanBanjir adaDesa kejadian={kejadian} gagal={kejadianGagal} />
+                  <Bagian judul="Riwayat genangan dari satelit"><RiwayatSatelit riwayat={riwayat} gagal={riwayatGagal} /><Legenda /></Bagian>
                 </aside>
+                <Peta key={desa.adm4 + !!rumah} titik={rumah} tepiKanan={352} />
               </div>
             </div>
           : <>{bilah}{beranda}</>)}
         {layar === "peta" && <LayarPeta titik={titik ?? rumah} onPilih={setTitik} onRinci={() => { setTitik(titik ?? rumah); buka("cek"); }} />}
-        {layar === "cek" && <CekLokasi key={desa.adm4} titik={titik ?? rumah} desa={desa} onTitik={setTitik} onSimpan={gantiDesa} />}
+        {layar === "cek" && <CekLokasi key={desa.adm4} titik={titik ?? rumah} desa={desa} letakGagal={letakGagal} onTitik={setTitik} onSimpan={gantiDesa} />}
         {layar === "panduan" && <Panduan />}
       </main>
       {!lebar && <nav className="bawah" aria-label="Menu utama">{menu}</nav>}

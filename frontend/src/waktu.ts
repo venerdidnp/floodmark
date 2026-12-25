@@ -11,4 +11,7 @@ export function sebutHari(tanggal: string, kini = new Date()): string {
   if (tanggal === tanggalWib(new Date(kini.getTime() + 86_400_000))) return "besok";
   return namaHari(tanggal);
 }
+/** "2026-12-24" -> "24 Desember 2026" */
+export const tanggalLengkap = (tanggal: string) =>
+  new Date(`${tanggal}T12:00:00+07:00`).toLocaleDateString("id-ID", { timeZone: WIB, day: "numeric", month: "long", year: "numeric" });
 export const namaHari = (tanggal: string) => new Date(`${tanggal}T12:00:00+07:00`).toLocaleDateString("id-ID", { timeZone: WIB, weekday: "long" });

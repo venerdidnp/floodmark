@@ -56,6 +56,14 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .grafik b { font-weight: 600; } .grafik i { width: 100%; border-radius: 3px 3px 0 0; background: var(--kadang); }
 .grafik i[data-isi="sering"] { background: var(--sering); } .grafik i[data-isi="kosong"] { background: var(--garis); border-radius: 0; } .grafik span { color: var(--redup); }
 
+/* Catatan banjir */
+.catatan li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--garis); font-size: 14px; line-height: 20px; color: var(--redup); } .catatan li:last-child { padding-bottom: 0; }
+.catatan li > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; } .catatan strong { font-size: 16px; line-height: 24px; color: var(--tinta); }
+.catatan a { display: inline-block; padding: 2px 0; } .lencana.dicek { background: var(--utama-lembut); color: var(--utama); }
+.sekitar { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--garis); } .sekitar h3 { font-size: 16px; line-height: 24px; font-weight: 600; }
+.sekitar ul { display: flex; flex-wrap: wrap; gap: 8px 14px; } .sekitar li { font-size: 14px; line-height: 20px; color: var(--redup); }
+.sekitar button { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--utama-lembut); color: var(--utama); font-weight: 600; }
+
 .tombol { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 12px 20px; border: 0; border-radius: 12px; font-weight: 600; text-decoration: none; text-align: center; }
 .tombol.utama { background: var(--utama); color: #fff; } .tombol.darurat { background: var(--bahaya); color: #fff; }
 .tombol.sekunder { background: var(--permukaan); color: var(--utama); box-shadow: inset 0 0 0 1.5px var(--utama); }
@@ -106,8 +114,8 @@ dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); 
 @media (min-width: 960px) {
   .app { height: 100dvh; } main { min-height: 0; overflow: auto; }
   .belah { flex: 1; min-height: 0; display: grid; grid-template-columns: 420px minmax(0, 1fr); } .kiri { overflow: auto; } .kanan { position: relative; }
-  aside.apung { position: absolute; top: 24px; right: 24px; width: 328px; z-index: 2; }
-  .kanan .peta-contoh { display: none; }
+  /* Tingginya dibatasi supaya tombol zoom di kanan bawah peta tidak tertutup. Lebar + jarak kanannya (352) dipakai tepiKanan di App.tsx. */
+  aside.apung { position: absolute; top: 24px; right: 24px; width: 328px; max-height: calc(100% - 150px); z-index: 2; gap: 20px; overflow-y: auto; scrollbar-width: thin; } .apung .kartu { padding: 0; }
   .layar-peta .lembar { position: absolute; top: 90px; left: 16px; width: 360px; margin: 0; border-radius: 16px; } .peta-atas { width: 420px; right: auto; }
   .layar-peta .maplibregl-ctrl-bottom-right, .layar-peta .maplibregl-ctrl-bottom-left { bottom: 0; } .isi.sempit { padding-top: 32px; }
 }

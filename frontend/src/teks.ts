@@ -1,6 +1,6 @@
-import type { Riwayat, Status, Tingkat } from "./api";
+import type { Catatan, Riwayat, Status, Tingkat } from "./api";
 import type { NamaIkon } from "./komponen/Ikon";
-import { jamWib, sebutHari } from "./waktu";
+import { jamWib, sebutHari, tanggalLengkap } from "./waktu";
 
 const besar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const NAMA_TINGKAT: Record<Tingkat, string> = { normal: "Normal", info: "Info", waspada: "Waspada", bahaya: "Bahaya", "tidak-diketahui": "Belum diketahui" };
@@ -24,6 +24,21 @@ export function isiPanel(s: Status, r: Riwayat | null): { judul: string; isi: st
       return { judul: "Belum ada peringatan", isi: b ? `${besar(b.keterangan.toLowerCase())} diperkirakan ${sebutHari(b.tanggal)} sekitar ${b.jam}.` : "Tidak ada hujan di prakiraan 3 hari ini." };
     }
   }
+}
+
+/** Tinggi air satu catatan. Angka sekecamatan tidak boleh terbaca sebagai angka desanya. */
+export function tinggiAir({ minCm, maksCm, kisaranKecamatan }: Pick<Catatan, "minCm" | "maksCm" | "kisaranKecamatan">): string {
+  if (minCm != null && maksCm != null) return minCm === maksCm ? `Sekitar ${minCm} cm` : `${minCm}–${maksCm} cm`;
+  if (maksCm != null) return `Sampai ${maksCm} cm`;
+  if (minCm != null) return `Mulai ${minCm} cm`;
+  return kisaranKecamatan ? `Sekecamatan ${kisaranKecamatan}, tidak dirinci per desa` : "Tinggi air tidak disebut";
+}
+
+/** Satu banjir bisa diberitakan beberapa kali, jadi yang dihitung catatannya, bukan banjirnya. */
+export function ringkasCatatan(catatan: Catatan[]): string {
+  const dicek = catatan.filter((c) => c.dicek).length;
+  const label = dicek === 0 ? "Belum diverifikasi" : dicek === catatan.length ? "Sudah dicek" : `${dicek} sudah dicek, sisanya belum diverifikasi`;
+  return `${catatan.length} catatan banjir, terbaru ${tanggalLengkap(catatan[0]!.tanggal)}. ${label}.`;
 }
 
 export interface Langkah { ikon: NamaIkon; judul: string; isi: string }
