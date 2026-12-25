@@ -72,52 +72,92 @@ Catatan banjir tidak dipakai untuk status siaga atau notifikasi. Itu hanya dari 
 
 ## Tanya floodmark
 
-Menu **Tanya** membuka asisten yang bisa mengecek catatan banjir dan hujan di satu desa, memberi langkah siaga, dan membuka satu desa di halaman. Pengunjung bisa langsung bertanya tanpa kunci. AI-nya model gpt-oss di Groq, dipanggil lewat server floodmark memakai kunci pemilik situs.
+Menu **Tanya** membuka asisten yang bisa mengecek catatan banjir dan peringatan BMKG di satu desa atau satu kecamatan, memberi langkah siaga, dan membuka satu desa di halaman. Pengunjung bisa langsung bertanya tanpa kunci. AI-nya dari Google atau Groq, dipanggil lewat server floodmark memakai kunci pemilik situs.
 
 Asistennya sendiri jalan di browser pengunjung. Server hanya menambahkan kunci lalu meneruskan percakapan. Asisten tidak menentukan status siaga. Peringatan di halaman tetap dari aturan di `backend/src/status.ts`.
 
 ### Menyalakan AI bawaan
 
-1. Buat kunci di https://console.groq.com/keys
-2. Salin contoh pengaturannya: `cp backend/.env.example backend/.env`
-3. Buka `backend/.env` dan isi `AI_KEY`. Jangan commit file ini. Git sudah mengabaikannya.
+1. Buat kunci di [Google AI Studio](https://aistudio.google.com/apikey) atau di [Groq](https://console.groq.com/keys).
+2. Kalau belum punya `backend/.env`, salin contohnya: `cp backend/.env.example backend/.env`
+3. Buka `backend/.env`, isi `AI_KEY`, lalu isi empat baris sesuai penyedianya:
+
+   | Variabel | Groq | Google |
+   |---|---|---|
+   | `AI_URL` | `https://api.groq.com/openai/v1` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+   | `AI_MODEL` | `openai/gpt-oss-120b` | `gemini-3.8-flash` |
+   | `AI_MODEL_CADANGAN` | `openai/gpt-oss-20b,qwen/qwen3.8-27b` | `gemini-3.6-flash,gemini-3.5-flash-lite` |
+   | `AI_MAKS_TOKEN` | `1500` | `8192` |
+
 4. Nyalakan ulang servernya, baik `npm run dev` maupun `npm start`. File ini hanya dibaca saat server mulai.
 
-| Variabel | Arti | Kalau kosong |
-|---|---|---|
-| `AI_KEY` | Kunci API Groq | AI bawaan mati, bagian lain tetap jalan |
-| `AI_URL` | Alamat penyedia, format OpenAI | Groq |
-| `AI_MODEL` | Model utama | `openai/gpt-oss-120b` |
-| `AI_MODEL_CADANGAN` | Dipakai berurutan saat model utama sibuk, dipisah koma | Tanpa cadangan. Kalau barisnya tidak ada, dipakai `openai/gpt-oss-20b` |
-| `AI_BATAS_HARIAN` | Panggilan ke penyedia per hari (WIB) untuk seluruh server. `0` berarti tidak boleh ada panggilan | `300` |
+Jangan commit `backend/.env`. Git sudah mengabaikannya. Di server hosting, isi variabel yang sama di pengaturan hosting, bukan lewat file. Nilai dari hosting tidak ditimpa `.env`.
 
-Di server hosting, isi variabel yang sama di pengaturan hosting, bukan lewat file. Nilai dari hosting tidak ditimpa `.env`. Kalau `AI_URL` diganti ke penyedia lain, ganti juga penjelasan soal Groq di `frontend/index.html` supaya penjelasannya tetap benar.
+| Variabel | Arti | Kalau tidak ada |
+|---|---|---|
+| `AI_KEY` | Kunci API | Penyedia ini tidak dipakai |
+| `AI_URL` | Alamat penyedia, format OpenAI | Groq |
+| `AI_MODEL` | Model utama | Model pertama di tabel atas, sesuai alamatnya |
+| `AI_MODEL_CADANGAN` | Dicoba berurutan kalau model utama gagal, dipisah koma. Kosong berarti tanpa cadangan | Sama seperti tabel atas |
+| `AI_MAKS_TOKEN` | Panjang jawaban paling banyak, tidak bisa lebih dari 8192 | 1500 untuk Groq, 8192 untuk yang lain |
+| `AI_BATAS_HARIAN` | Panggilan ke semua penyedia per hari (WIB), untuk seluruh server. `0` berarti tidak boleh ada panggilan | `300` |
+
+### Memakai dua penyedia
+
+Isi juga `AI2_KEY`, `AI2_URL`, `AI2_MODEL`, `AI2_MODEL_CADANGAN`, dan `AI2_MAKS_TOKEN`. Artinya sama dengan yang berawalan `AI_`. Penyedia kedua baru dicoba setelah semua model penyedia pertama gagal. Contohnya Groq dulu, lalu Google.
+
+Yang membuat server pindah model:
+
+- Belum ada balasan dalam 20 detik.
+- Penyedianya penuh. Kalau penyedia minta menunggu paling lama 8 detik, ditunggu dan dicoba sekali lagi. Kalau lebih lama, langsung pindah.
+- Permintaannya melebihi jatah token model itu, atau nama modelnya tidak ada.
+
+Kunci yang ditolak membuat semua model di penyedia itu dilewati. Satu panggilan dari browser paling lama 55 detik, termasuk semua percobaannya. Kalau semua gagal, pengunjung melihat pesan singkat di obrolan.
+
+### Mencoba dengan AI sungguhan
+
+```bash
+npm run build && npm start   # di satu terminal
+npm run cek-ai               # di terminal lain
+```
+
+Skrip ini mengirim delapan pertanyaan ke AI bawaan, menampilkan jawabannya, lalu menyimpannya ke `hasil-cek-ai.txt` (tidak ikut di-commit). Tanda **PERLU DILIHAT** berarti ada yang sebaiknya kamu baca, bukan pasti salah. Yang tidak ditandai juga tetap perlu dibaca.
+
+| Variabel | Arti | Bawaan |
+|---|---|---|
+| `CEK_JEDA` | Jeda antarpertanyaan, dalam detik | `5` |
+| `CEK_URL` | Alamat server | `http://localhost:3001` |
+
+Untuk Groq pakai jeda lebih panjang, supaya jatah per menitnya tidak habis: `CEK_JEDA=60 npm run cek-ai`. Sekali jalan memakai sekitar 17 panggilan, jadi menjalankannya dua kali dalam 10 menit kena batas per IP. Butuh Node.js 22.15 atau lebih baru.
 
 ### Batas pemakaian
 
-- 30 panggilan per 10 menit per IP. Satu pertanyaan bisa memakai 2 sampai 4 panggilan.
+- 30 panggilan per 10 menit per IP. Satu pertanyaan soal desa atau kecamatan memakai 2 panggilan, dan soal langkah siaga 4 panggilan.
 - `AI_BATAS_HARIAN` panggilan per hari. Percobaan ulang dan model cadangan ikut dihitung.
-- Satu permintaan paling besar 200 KB, paling lama 60 detik, dan jawabannya paling panjang 2048 token.
+- Satu permintaan paling besar 200 KB.
 - Hanya menerima permintaan dari halaman floodmark sendiri. Ini menahan web lain, tapi tidak menahan skrip yang memalsukan asalnya.
 
 Hitungannya ada di memori, jadi mulai dari nol lagi setiap server dinyalakan ulang. Setelah di-deploy, pastikan server melihat IP pengunjung yang asli, bukan IP proxy hosting. Kalau tidak, semua pengunjung berbagi satu jatah per IP.
 
-Groq juga punya batas sendiri. Untuk `gpt-oss-120b` dan `gpt-oss-20b`, [daftarnya](https://console.groq.com/docs/rate-limits) menyebut 10 panggilan dan 8.000 token per menit, serta 100 panggilan dan 200.000 token per hari, dihitung per model. Batas akunmu ada di https://console.groq.com/settings/limits. Biasanya batas ini habis lebih dulu daripada `AI_BATAS_HARIAN`. Kalau habis, pengunjung melihat pesan bahwa AI sedang ramai.
+Penyedianya juga punya batas sendiri, dan biasanya habis lebih dulu. Untuk tiga model Groq di atas, [daftarnya](https://console.groq.com/docs/rate-limits) menyebut 10 panggilan dan 8.000 token per menit, serta 100 panggilan dan 200.000 token per hari, dihitung per model. Satu pertanyaan soal desa memakai sekitar 4.000 token. Dokumentasi Groq tidak menjelaskan apakah `max_tokens` ikut dihitung, jadi `AI_MAKS_TOKEN` dibuat 1500 untuk jaga-jaga. Batas akunmu ada di https://console.groq.com/settings/limits. Model `qwen/qwen3.8-27b` masih berstatus percobaan di Groq, jadi bisa dihapus sewaktu-waktu.
 
-### Data yang dikirim ke Groq
+### Data yang dikirim ke penyedia AI
 
 - Pesan pengunjung dan percakapan di panel itu.
-- Hasil pengecekan yang dipakai untuk menjawab: nama desa, catatan banjir dan sumbernya, status hujan, atau langkah siaga.
+- Hasil pengecekan yang dipakai untuk menjawab: nama desa atau kecamatan, catatan banjir dan sumbernya, status BMKG, atau langkah siaga.
 - Petunjuk untuk asistennya. Isinya memang terbuka, ada di `floodmark.network.json`.
 
-Lokasi GPS, IP, dan desa yang disimpan pengunjung tidak ikut dikirim, kecuali pengunjung menuliskannya sendiri. Server floodmark tidak menyimpan percakapan. Log hanya berisi waktu, model, status, dan lama proses.
+Lokasi GPS, IP, dan desa yang disimpan pengunjung tidak ikut dikirim, kecuali pengunjung menuliskannya sendiri. Server floodmark tidak menyimpan percakapan. Log hanya berisi waktu, nama host penyedia, model, status, lama proses, dan jumlah token.
 
-Groq [tidak memakai percakapan untuk melatih model](https://console.groq.com/docs/legal/services-agreement). Biasanya percakapan juga tidak disimpan, tapi [bisa dicatat sampai 30 hari](https://console.groq.com/docs/your-data) di Amerika Serikat untuk memeriksa gangguan atau penyalahgunaan. Pencatatan itu bisa dimatikan lewat Zero Data Retention di https://console.groq.com/settings/data-controls. Ketentuan Groq juga mengatur umur pengguna dan pemakaian berisiko tinggi, jadi baca dulu sebelum situsnya dibuka untuk umum.
+- **Google**: di paket gratis, [percakapan bisa dipakai untuk mengembangkan produk Google](https://ai.google.dev/gemini-api/terms) dan bisa dibaca petugasnya.
+- **Groq**: [tidak memakai percakapan untuk melatih model](https://console.groq.com/docs/legal/services-agreement). Biasanya percakapan juga tidak disimpan, tapi [bisa dicatat sampai 30 hari](https://console.groq.com/docs/your-data) di Amerika Serikat untuk memeriksa gangguan atau penyalahgunaan. Pencatatan itu bisa dimatikan di https://console.groq.com/settings/data-controls.
+
+Panel Tanya menyebut Google dan Groq. Kalau kamu memakai penyedia lain, ganti juga tulisannya di `frontend/index.html`. Keduanya punya ketentuan soal umur pengguna dan jenis pemakaian, jadi baca dulu sebelum situsnya dibuka untuk umum.
 
 ### Mencabut kunci
 
-1. Hapus kuncinya di https://console.groq.com/keys. Ini yang benar-benar mematikan kunci.
-2. Kosongkan `AI_KEY` di `backend/.env` atau di pengaturan hosting, lalu nyalakan ulang servernya.
+1. Hapus kuncinya di https://aistudio.google.com/api-keys (Google) atau https://console.groq.com/keys (Groq). Ini yang benar-benar mematikan kunci.
+2. Kosongkan `AI_KEY` atau `AI2_KEY` di `backend/.env` atau di pengaturan hosting, lalu nyalakan ulang servernya.
 
 Kalau kunci pernah bocor, langsung hapus dan buat yang baru.
 
@@ -125,7 +165,9 @@ Kalau kunci pernah bocor, langsung hapus dan buat yang baru.
 
 Pengunjung boleh memasukkan kuncinya di **AI model settings**, di bawah obrolan. Pesannya lalu dikirim langsung dari browser ke penyedia pilihannya, tidak lewat server floodmark.
 
-Untuk kembali ke AI bawaan: buka **AI model settings**, lalu **Advanced settings (optional)**, pilih **Delete setup**, dan **tutup tab itu**. Sebelum tabnya ditutup, kuncinya masih dipakai di sana. Khusus di `localhost`, kunci juga disimpan di cookie selama 180 hari kalau tidak dihapus, dan cookie itu ikut terkirim ke server di komputer yang sama.
+Baris **AI aktif** di atas obrolan selalu menyebut AI yang sedang dipakai. Selama ada kunci sendiri, kunci itu yang dipakai, bukan AI bawaan. Kunci tersebut juga tidak mendapat bantuan model cadangan dari server.
+
+Untuk kembali, tekan **Pakai AI bawaan** di sebelah baris itu. Semua kunci dan pengaturan AI di browser itu dihapus, lalu halamannya dimuat ulang. Khusus di `localhost`, kunci juga disimpan di cookie selama 180 hari kalau tidak dihapus, dan cookie itu ikut terkirim ke server di komputer yang sama.
 
 ### Bertanya dari web lain
 
@@ -137,7 +179,7 @@ Web lain yang memakai [agentic-web](https://github.com/cognizant-ai-labs/agentic
 2. Tulis origin floodmark, misalnya `http://localhost:3001`, di `allowed_peers` pada `agent-manifest.json`.
 3. Cek dari folder agentic-web: `node skills/agentify-website/scripts/check_partner.mjs http://localhost:3001/floodmark`
 
-Pengunjung web itu diminta setuju dulu sebelum floodmark dihubungi. AI-nya memakai kunci di web itu, bukan kunci floodmark. Web lain hanya mendapat dua aksi baca: `check_village` dan `get_preparedness_guide`. Membuka desa di halaman tidak dibagikan.
+Pengunjung web itu diminta setuju dulu sebelum floodmark dihubungi. AI-nya memakai kunci di web itu, bukan kunci floodmark. Web lain hanya mendapat tiga aksi baca: `check_village`, `check_district`, dan `get_preparedness_guide`. Membuka desa di halaman tidak dibagikan.
 
 ### Mengubah asistennya
 
@@ -149,7 +191,7 @@ node ~/agentic-web/skills/agentify-website/scripts/build_network.mjs frontend/pu
 npm test
 ```
 
-Tambahkan `--check` di akhir perintah build untuk memeriksa tanpa menulis file.
+Tambahkan `--check` di akhir perintah build untuk memeriksa tanpa menulis file. Peringatan `No "cruse" block` memang disengaja, supaya tiap panggilan lebih hemat token.
 
 ## Mengganti data contoh dengan data satelit
 
@@ -175,7 +217,7 @@ Isi `backend/data/evakuasi.json`, hanya dari sumber resmi:
 backend/   Express + TypeScript
   src/bmkg.ts      membaca data BMKG
   src/status.ts    menentukan tingkat siaga
-  src/kejadian.ts  catatan banjir per desa
+  src/kejadian.ts  catatan banjir per desa dan kecamatan
   src/riwayat.ts   membaca riwayat genangan per titik
   data/            catatan banjir, daftar desa, dan hasil satelit
   src/ai.ts        meneruskan percakapan ke penyedia AI, beserta batas pemakaiannya
@@ -189,7 +231,7 @@ frontend/  React + TypeScript + MapLibre
   public/agent/    data untuk asisten, dan isi panduan yang juga dipakai layar Panduan
   public/site-actions.js, public/bridge/   aksi untuk halaman ini dan untuk web lain
   public/runtime/  mesin asisten, disalin apa adanya dari agentic-web
-  test-agent/      tes asisten, aksinya, dan versi offline
+  test-agent/      tes asisten, aksinya, versi offline, dan npm run cek-ai
 gee/       olah citra Sentinel-1
 ```
 
