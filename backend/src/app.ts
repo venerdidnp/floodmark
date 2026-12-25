@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import { ambilCuaca, ambilPeringatan } from "./bmkg.js";
 import { berkasData } from "./berkas.js";
+import { kejadianDesa } from "./kejadian.js";
 import { cariDesa, cariKode } from "./lokasi.js";
 import { petaGenangan, riwayatDiTitik } from "./riwayat.js";
 import { hitungStatus } from "./status.js";
@@ -19,6 +20,12 @@ app.get("/api/status/:adm4", async (req, res) => {
   if (!desa) { res.status(404).json({ pesan: "Desa tidak ditemukan." }); return; }
   const [cuaca, peringatan] = await Promise.all([coba(ambilCuaca(desa.adm4)), coba(ambilPeringatan("Jawa Timur"))]);
   res.set("Cache-Control", "no-store").json(hitungStatus(cuaca, peringatan, desa.kecamatan));
+});
+
+app.get("/api/kejadian/:adm4", (req, res) => {
+  const desa = cariKode(req.params.adm4);
+  if (!desa) { res.status(404).json({ pesan: "Desa tidak ditemukan." }); return; }
+  res.json(kejadianDesa(desa));
 });
 
 app.get("/api/riwayat", async (req, res) => {
