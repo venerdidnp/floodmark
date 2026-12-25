@@ -120,6 +120,9 @@ dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); 
 .tanya-isi { flex: 1; min-height: 0; container-type: size; overflow: auto; overscroll-behavior: contain; padding: 12px 16px; font-size: 14px; line-height: 20px; }
 .tanya-awal { height: max(100cqh, 400px); display: flex; flex-direction: column; gap: 8px; } .tanya-info { font-size: 13px; line-height: 17px; } .tanya-info p:not([hidden]) { display: inline; } .tanya [lang="en"] { color: var(--redup); }
 #assistant-status { font-weight: 600; } #assistant-status:empty { display: none; }
+#ai-lambat { margin: 0; padding: 8px 12px; border-top: 1px solid var(--garis); font-size: 13px; line-height: 17px; font-weight: 600; } #ai-lambat:empty { display: none; }
+#ai-aktif { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; font-size: 13px; line-height: 17px; } #ai-aktif[hidden], #ai-bawaan[hidden] { display: none; }
+#ai-bawaan { flex: none; padding: 0 12px; border: 1px solid var(--utama); border-radius: 10px; font-weight: 600; color: var(--utama); background: none; }
 /* Kalau tingginya cukup, judul pengaturan AI mengintip di bawah obrolan. */
 @container (min-height: 600px) { .tanya-awal { height: calc(100cqh - 100px); } }
 #agent-app { --ns-font: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif; --ns-bg: var(--permukaan); --ns-fg: var(--tinta); --ns-primary: var(--utama); --ns-accent: var(--utama); --ns-border: var(--garis); --ns-panelbg: var(--permukaan); --ns-msgbg: var(--latar); --ns-muted: var(--redup); }
