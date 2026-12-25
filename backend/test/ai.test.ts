@@ -1,0 +1,161 @@
+// Penyedia AI diganti server tiruan, jadi tes ini tidak butuh kunci dan tidak memakai jatah.
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer, request, type IncomingHttpHeaders, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { after, afterEach, beforeEach, test } from "node:test";
+import { setTimeout as jeda } from "node:timers/promises";
+import express from "express";
+import { perantaraAi } from "../src/ai.js";
+import { app } from "../src/app.js";
+
+const KUNCI = "kunci-rahasia-uji-123", ISI_GALAT = "rincian galat penyedia";
+type Panggilan = { headers: IncomingHttpHeaders; isi: any; putus: boolean };
+let panggilan: Panggilan[] = [], jawab: (res: ServerResponse, p: Panggilan) => void, log: string[] = [];
+const penyedia = createServer(async (req, res) => {
+  let teks = ""; for await (const c of req) teks += c;
+  const p = { headers: req.headers, isi: JSON.parse(teks), putus: false }; panggilan.push(p);
+  res.on("close", () => { p.putus = !res.writableFinished; });
+  jawab(res, p);
+}).listen(0);
+await once(penyedia, "listening");
+const potong = (delta: object) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`;
+const lancar = (res: ServerResponse, ...delta: object[]) => { res.writeHead(200, { "Content-Type": "text/event-stream", "X-Penyedia": "rahasia" }); for (const d of delta) res.write(potong(d)); res.end("data: [DONE]\n\n"); };
+const galat = (res: ServerResponse, status: number) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: ISI_GALAT, kunci: KUNCI })); };
+const port = (s: { address(): unknown }) => (s.address() as AddressInfo).port;
+
+const server: ReturnType<express.Express["listen"]>[] = [], asli = { ...process.env };
+/** Tiap tes memakai perantara baru, jadi hitungan batasnya mulai dari nol. */
+async function pasang(atur: Record<string, string> = {}, opsi = {}) {
+  Object.assign(process.env, { AI_KEY: KUNCI, AI_URL: `http://127.0.0.1:${port(penyedia)}/v1/`, AI_MODEL: "utama", AI_MODEL_CADANGAN: "cadangan-1, cadangan-2", AI_BATAS_HARIAN: "300" }, atur);
+  const web = express().set("trust proxy", "loopback"); web.use("/api/ai/v1", perantaraAi(opsi));
+  const s = web.listen(0); server.push(s); await once(s, "listening");
+  const dasar = `http://127.0.0.1:${port(s)}/api/ai/v1`;
+  return (isi: unknown = { messages: [{ role: "user", content: "isi percakapan rahasia" }] }, headers: Record<string, string> = {}, jalur = "/chat/completions", init: RequestInit = {}) =>
+    fetch(dasar + jalur, { method: "POST", headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin", ...headers }, body: typeof isi === "string" ? isi : JSON.stringify(isi), ...init });
+}
+async function galatRapi(r: Response, status: number, isi: RegExp) {
+  const teks = await r.text();
+  assert.equal(r.status, status, teks);
+  assert.match(r.headers.get("content-type") ?? "", /^text\/plain/);
+  assert.match(teks, isi); assert.match(teks, / \/ [A-Z]/); assert.ok(teks.length <= 300, "obrolan memotong pesan di 300 huruf");
+  assert.ok(!teks.includes(ISI_GALAT) && !teks.includes(KUNCI));
+}
+const consoleLog = console.log, consoleError = console.error;
+beforeEach(() => { panggilan = []; log = []; jawab = (res) => lancar(res, { content: "Halo" }); console.log = console.error = (...a) => { log.push(a.join(" ")); }; });
+afterEach(() => { console.log = consoleLog; console.error = consoleError; assert.doesNotMatch(log.join("\n"), /rahasia|127\.0\.0\.1|10\.0\.0|rincian/); });
+after(() => { penyedia.close(); penyedia.closeAllConnections(); for (const s of server) { s.close(); s.closeAllConnections(); } process.env = asli; });
+
+test("kunci ditambahkan di server, model dan field lain dari browser diabaikan, dan stream-nya utuh", async () => {
+  const minta = await pasang(), messages = [{ role: "user", content: "hai" }], tools = [{ type: "function", function: { name: "cek", parameters: { type: "object" } } }];
+  jawab = (res) => lancar(res, { content: "Banjir " }, { content: "é 🌧" });
+  const r = await minta({ model: "mahal", messages, tools, stream: false, max_tokens: 999_999, temperature: 2, user: "x", n: 1 }, { Authorization: "Bearer kunci-pengunjung", Cookie: "sesi=1" });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type")!, /^text\/event-stream/);
+  assert.equal(await r.text(), potong({ content: "Banjir " }) + potong({ content: "é 🌧" }) + "data: [DONE]\n\n");
+  assert.deepEqual(panggilan[0]!.isi, { model: "utama", messages, tools, tool_choice: "auto", stream: true, max_tokens: 8192 });
+  assert.equal(panggilan[0]!.headers.authorization, `Bearer ${KUNCI}`);
+  assert.equal(panggilan[0]!.headers.cookie, undefined);
+  assert.ok(!JSON.stringify([...r.headers]).includes("rahasia"), "header penyedia ikut terkirim");
+  assert.equal(r.headers.get("access-control-allow-origin"), null);
+  await jeda(20);
+  assert.match(log.join("\n"), /^\S+Z AI utama 200 \d+ ms$/);
+});
+test("potongan dikirim saat datang, tidak ditunggu sampai selesai", async () => {
+  let lanjut = () => {};
+  jawab = (res) => { res.writeHead(200); res.write(potong({ content: "satu" })); lanjut = () => res.end(potong({ content: "dua" })); };
+  const pembaca = (await (await pasang())()).body!.getReader();
+  assert.match(new TextDecoder().decode((await pembaca.read()).value), /satu/);
+  lanjut();
+  assert.match(new TextDecoder().decode((await pembaca.read()).value), /dua/);
+});
+test("penyedia sibuk: diulang sekali, lalu pindah ke cadangan berurutan", async () => {
+  const minta = await pasang();
+  jawab = (res, p) => p.isi.model === "cadangan-2" ? lancar(res, { content: "ok" }) : galat(res, p.isi.model === "utama" ? 503 : 429);
+  assert.match(await (await minta()).text(), /ok/);
+  assert.deepEqual(panggilan.map((p) => p.isi.model), ["utama", "utama", "cadangan-1", "cadangan-2"]);
+  jawab = (res) => galat(res, 500);
+  await galatRapi(await minta(), 503, /AI sedang ramai/);
+});
+test("galat lain dari penyedia tidak diulang, dan isinya tidak diteruskan", async () => {
+  const minta = await pasang();
+  for (const status of [400, 401, 403, 404]) { panggilan = []; jawab = (res) => galat(res, status); await galatRapi(await minta(), 502, /AI bawaan sedang bermasalah/); assert.equal(panggilan.length, 1); }
+});
+test("setelah stream dimulai tidak diulang, dan putusnya sampai ke browser", async () => {
+  jawab = (res) => { res.writeHead(200); res.write(potong({ content: "separuh" })); setTimeout(() => res.destroy(), 30); };
+  await assert.rejects((await (await pasang())()).text());
+  assert.equal(panggilan.length, 1);
+});
+test("lanjutan pertanyaan memakai model yang membuat tool call, dan field tambahannya tidak berubah", async () => {
+  const minta = await pasang(), alat = { index: 0, id: "c1", type: "function", function: { name: "cek", arguments: "{}" }, extra_content: { google: { thought_signature: "tanda+/=" } } };
+  const lanjutan = { messages: [{ role: "user", content: "hai" }, { role: "assistant", content: "", tool_calls: [alat] }, { role: "tool", tool_call_id: "c1", content: "{}" }] };
+  jawab = (res, p) => p.isi.model === "utama" ? galat(res, 503) : lancar(res, { tool_calls: [alat] });
+  await (await minta()).text();
+  panggilan = []; jawab = (res) => lancar(res, { content: "ok" });
+  await (await minta(lanjutan)).text();
+  assert.deepEqual(panggilan.map((p) => p.isi.model), ["cadangan-1"]);
+  assert.deepEqual(panggilan[0]!.isi.messages, lanjutan.messages);
+  // Model itu ikut sibuk: model lain menerima nilai pengganti, bukan tanda milik model lain.
+  panggilan = []; jawab = (res, p) => p.isi.model === "cadangan-1" ? galat(res, 503) : lancar(res, { content: "ok" });
+  await (await minta(lanjutan)).text();
+  assert.deepEqual(panggilan.map((p) => [p.isi.model, p.isi.messages[1].tool_calls[0].extra_content.google.thought_signature]), [["cadangan-1", "tanda+/="], ["cadangan-1", "tanda+/="], ["utama", "skip_thought_signature_validator"]]);
+  // Pertanyaan baru kembali ke model utama.
+  panggilan = []; await (await minta({ messages: [...lanjutan.messages, { role: "assistant", content: "ok" }, { role: "user", content: "lagi" }] })).text();
+  assert.equal(panggilan[0]!.isi.model, "utama");
+});
+test("pengunjung menutup halaman: panggilan ke penyedia dibatalkan", async () => {
+  jawab = (res) => { res.writeHead(200); res.write(potong({ content: "a" })); };
+  const batal = new AbortController(), r = await (await pasang())(undefined, {}, undefined, { signal: batal.signal });
+  await r.body!.getReader().read(); batal.abort();
+  for (let i = 0; i < 50 && !panggilan[0]!.putus; i++) await jeda(10);
+  assert.equal(panggilan[0]!.putus, true);
+});
+test("penyedia yang diam terlalu lama dijawab 504", async () => {
+  jawab = () => {}; const minta = await pasang({}, { batasWaktu: 80 });
+  await galatRapi(await minta(), 504, /terlalu lama/);
+  jawab = (res) => { res.writeHead(200); res.flushHeaders(); };
+  await galatRapi(await minta(), 504, /terlalu lama/);
+  assert.equal(panggilan.length, 2);
+});
+test("hanya halaman floodmark sendiri yang diterima", async () => {
+  const minta = await pasang();
+  for (const situs of ["cross-site", "same-site", "none"]) await galatRapi(await minta(undefined, { "Sec-Fetch-Site": situs }), 403, /halaman floodmark/);
+  // Browser di http biasa tidak mengirim Sec-Fetch-Site, jadi Origin dicocokkan dengan Host. fetch() bawaan Node selalu mengisinya sendiri.
+  const lewat = (headers: Record<string, string>) => new Promise<number>((ok) => { request(`http://127.0.0.1:${port(server.at(-1)!)}/api/ai/v1/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", Host: "192.168.1.5:5173", ...headers } }, (r) => { r.resume(); ok(r.statusCode!); }).end('{"messages":[{}]}'); });
+  assert.deepEqual([await lewat({ Origin: "http://192.168.1.5:5173" }), await lewat({ Origin: "https://web-lain.example" }), await lewat({ Origin: "null" }), await lewat({})], [200, 403, 403, 403]);
+  assert.equal(panggilan.length, 1);
+});
+test("30 panggilan per 10 menit per IP", async (t) => {
+  const minta = await pasang(), dari = (ip: string) => minta(undefined, { "X-Forwarded-For": ip });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  for (let i = 0; i < 30; i++) assert.equal((await dari("10.0.0.1")).status, 200);
+  await galatRapi(await dari("10.0.0.1"), 429, /waktu singkat/);
+  assert.equal((await dari("10.0.0.2")).status, 200);
+  t.mock.timers.tick(10 * 60_000 + 1);
+  assert.equal((await dari("10.0.0.1")).status, 200);
+});
+test("batas harian untuk seluruh server, percobaan ulang ikut dihitung, dan mulai lagi tengah malam WIB", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-25T23:59:00+07:00") });
+  const minta = await pasang({ AI_BATAS_HARIAN: "3" });
+  jawab = (res, p) => p.isi.model === "cadangan-1" ? lancar(res, { content: "ok" }) : galat(res, 503);
+  assert.equal((await minta()).status, 200);
+  await galatRapi(await minta(), 429, /^Jatah tanya hari ini habis\. Coba lagi besok/);
+  assert.equal(panggilan.length, 3);
+  t.mock.timers.tick(60_000);
+  assert.equal((await minta()).status, 200);
+  for (const [isi, jumlah] of [["0", 0], ["bukan angka", 1], ["", 1]] as const) { panggilan = []; jawab = (res) => lancar(res, { content: "ok" }); await (await (await pasang({ AI_BATAS_HARIAN: isi }))()).text(); assert.equal(panggilan.length, jumlah, isi); }
+});
+test("permintaan yang terlalu besar atau salah bentuk ditolak sebelum memakai jatah", async () => {
+  const minta = await pasang(), messages = [{ role: "user", content: "hai" }];
+  await galatRapi(await minta({ messages: [{ role: "user", content: "rahasia".repeat(30_000) }] }), 413, /terlalu panjang/);
+  for (const isi of ["{rahasia", "[]", {}, { messages: [] }, { messages: "hai" }, { messages, tools: "x" }, { messages, n: 2 }]) await galatRapi(await minta(isi), 400, /tidak bisa dibaca/);
+  await galatRapi(await minta({ messages }, {}, "/models"), 404, /tidak ada/);
+  assert.equal(panggilan.length, 0);
+});
+test("AI_KEY kosong: 503 dengan saran memakai kunci sendiri, dan API lain tetap jalan", async () => {
+  await galatRapi(await (await pasang({ AI_KEY: " " }))(), 503, /belum aktif.*kuncimu sendiri/);
+  const s = app.listen(0); server.push(s); await once(s, "listening");
+  await galatRapi(await fetch(`http://127.0.0.1:${port(s)}/api/ai/v1/chat/completions`, { method: "POST", headers: { "Sec-Fetch-Site": "same-origin" } }), 503, /belum aktif/);
+  assert.equal((await fetch(`http://127.0.0.1:${port(s)}/api/kejadian/35.15.06.2010`)).status, 200);
+  assert.equal(panggilan.length, 0);
+});

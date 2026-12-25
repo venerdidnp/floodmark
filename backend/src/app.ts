@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import { perantaraAi } from "./ai.js";
 import { ambilCuaca, ambilPeringatan } from "./bmkg.js";
 import { berkasData } from "./berkas.js";
 import { kejadianDesa } from "./kejadian.js";
@@ -11,6 +12,8 @@ import { sajikanWeb } from "./web.js";
 
 export const app = express();
 app.disable("x-powered-by");
+// IP pengunjung diambil dari X-Forwarded-For hanya kalau yang tersambung itu proxy di jaringan yang sama, seperti di server hosting.
+app.set("trust proxy", "loopback, linklocal, uniquelocal");
 
 const coba = <T>(janji: Promise<T>) => janji.catch((e) => { console.error(String(e)); return null; });
 
@@ -47,6 +50,8 @@ app.get("/api/genangan.png", async (_req, res) => {
 
 // Titik evakuasi sengaja kosong sampai ada data resmi dari BPBD atau pemerintah desa.
 app.get("/api/evakuasi", (_req, res) => { res.json(JSON.parse(readFileSync(berkasData("evakuasi.json"), "utf8"))); });
+
+app.use("/api/ai/v1", perantaraAi());
 
 app.use("/api", (_req, res) => { res.status(404).json({ pesan: "Alamat API tidak ada." }); });
 
