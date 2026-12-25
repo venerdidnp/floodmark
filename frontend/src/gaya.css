@@ -118,11 +118,14 @@ dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); 
 .tanya > .tombol { flex: none; min-height: 44px; margin: 10px 16px 0; padding-block: 8px; }
 .tanya-isi, #agent-app { display: flex; flex-direction: column; gap: 10px; } .tanya-isi > *, #agent-app > * { flex: none; }
 .tanya-isi { flex: 1; min-height: 0; container-type: size; overflow: auto; overscroll-behavior: contain; padding: 12px 16px; font-size: 14px; line-height: 20px; }
-.tanya-isi > [lang="en"] { color: var(--redup); } #assistant-status { font-weight: 600; }
+.tanya-awal { height: max(100cqh, 400px); display: flex; flex-direction: column; gap: 8px; } .tanya-info { font-size: 13px; line-height: 17px; } .tanya-info p:not([hidden]) { display: inline; } .tanya [lang="en"] { color: var(--redup); }
+#assistant-status { font-weight: 600; } #assistant-status:empty { display: none; }
+/* Kalau tingginya cukup, judul pengaturan AI mengintip di bawah obrolan. */
+@container (min-height: 600px) { .tanya-awal { height: calc(100cqh - 100px); } }
 #agent-app { --ns-font: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif; --ns-bg: var(--permukaan); --ns-fg: var(--tinta); --ns-primary: var(--utama); --ns-accent: var(--utama); --ns-border: var(--garis); --ns-panelbg: var(--permukaan); --ns-msgbg: var(--latar); --ns-muted: var(--redup); }
-#agent-app.ns-composed-app [data-ns-slot="chat"] { height: max(320px, 100cqh - 24px); scroll-margin-top: 12px; } #agent-app [data-ns-slot="chat"] > .ns-chat { min-height: 0; }
+#agent-app.ns-composed-app [data-ns-slot="chat"] { flex: 1; min-height: 0; height: auto; } #agent-app [data-ns-slot="chat"] > .ns-chat { min-height: 0; }
 #agent-app .ns-header { flex-wrap: wrap; } #agent-app .ns-title { display: none; } #agent-app .ns-llmbadge { margin: 0 auto 0 0; }
-#agent-app summary { display: revert; list-style: revert; min-height: 0; padding: 12px 10px; font-size: 14px; } #agent-app summary::-webkit-details-marker { display: revert; }
+#agent-app summary { display: revert; list-style: revert; min-height: 0; padding: 12px 10px; font-size: 14px; } #agent-app summary::-webkit-details-marker { display: revert; } #agent-app .ns-action-status > summary { padding: 0; }
 #agent-app :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: 16px; min-height: 44px; color: var(--tinta); } #agent-app button { min-height: 44px; }
 #agent-app :is(.ns-settings, .ns-settings-body, .ns-settings-body button, .ns-hint, .ns-key-providers small, .ns-action-status) { font-size: 14px !important; line-height: 20px; }
 #agent-app .ns-key-providers a { min-height: 44px; } #agent-app .ns-msg { max-width: 92%; overflow-wrap: break-word; } #agent-app .ns-rich :is(ul, ol) { list-style: revert; padding-left: 20px; } #agent-app .ns-w-choice { color: var(--tinta); }

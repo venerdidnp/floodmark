@@ -13,7 +13,8 @@
         ]
     },
 
-    # Dipakai kalau pengunjung tidak memilih model di pengaturan. Tersedia di router bawaan agent-manifest.json.
+    # Dipakai kalau pengunjung memasukkan kunci sendiri tanpa memilih model, dan oleh web lain. Tersedia di byok_router agent-manifest.json.
+    # AI bawaan floodmark mengabaikannya dan memakai AI_MODEL di backend/.env.
     "llm_config": {
         "model_name": "alibaba/qwen3.8-flash"
     },

@@ -19,13 +19,24 @@
       </header>
       <button type="button" class="tombol darurat" data-tanya="bantuan">Minta bantuan</button>
       <div class="tanya-isi">
-        <p>Tanya catatan banjir desa, hujan dari BMKG, atau langkah siaga. Pesanmu dikirim ke penyedia AI yang kamu pilih. Ini bukan layanan darurat. Dalam bahaya, hubungi <a href="tel:112">112</a>.</p>
-        <p lang="en">Ask about village flood records, BMKG rain status or preparedness steps. Your messages go to the AI provider you choose. This is not an emergency service. In danger, call <a href="tel:112">112</a>.</p>
-        <p id="assistant-status" role="status">Menghubungkan… Kalau tulisan ini tidak berubah, asistennya gagal dimuat. / Connecting… If this message stays, the assistant could not load.</p>
         <div id="agent-app">
-          <div data-ns-slot="header"></div>
+          <div class="tanya-awal">
+            <div class="tanya-info">
+              <p data-ai="bawaan">Percakapan dikirim ke Google Gemini lewat server floodmark dan bisa dipakai Google untuk mengembangkan produknya. Jangan tulis data pribadi.</p>
+              <p data-ai="sendiri" hidden>Percakapan dikirim langsung ke penyedia AI pilihanmu, tidak lewat server floodmark.</p>
+              <p>Ini bukan layanan darurat, hubungi <a href="tel:112">112</a>.</p>
+            </div>
+            <div class="tanya-info" lang="en">
+              <p data-ai="bawaan">Chats go to Google Gemini through floodmark's server, and Google may use them to improve its products. Do not write personal data.</p>
+              <p data-ai="sendiri" hidden>Chats go straight to the AI provider you chose, not through floodmark's server.</p>
+              <p>This is not an emergency service, call <a href="tel:112">112</a>.</p>
+            </div>
+            <p id="assistant-status" role="status">Menghubungkan… Kalau tulisan ini tidak berubah, asistennya gagal dimuat. / Connecting… If this message stays, the assistant could not load.</p>
+            <div data-ns-slot="chat"></div>
+          </div>
+          <p>Punya kunci AI sendiri? Isi di bawah ini, dan pesanmu dikirim ke penyedia itu. <span lang="en">/ Have your own AI key? Add it below, and your messages go to that provider.</span></p>
           <div data-ns-slot="settings"></div>
-          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="header"></div>
           <div data-ns-slot="agents"></div>
         </div>
       </div>
