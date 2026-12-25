@@ -3,9 +3,8 @@ import { pipeline } from "node:stream/promises";
 import { setTimeout as jeda } from "node:timers/promises";
 import express from "express";
 
-const PER_IP = 30, JENDELA = 10 * 60_000, UKURAN = 200 * 1024, JEDA_ULANG = 500;
-// Kuota gpt-oss di Groq 8.000 token per menit. Dibuat jauh di bawah itu, supaya tetap muat kalau jatah jawaban ikut dihitung.
-const MAKS_TOKEN = 2048;
+const PER_IP = 30, JENDELA = 10 * 60_000, UKURAN = 200 * 1024, MAKS_TOKEN = 8192;
+const JEDA_ULANG = 500, TUNGGU_MAKS = 8_000; // Retry-After yang lebih lama dari ini tidak ditunggu, langsung pindah model
 const SEMENTARA = new Set([429, 500, 502, 503, 504]);
 
 // Ditampilkan apa adanya di obrolan, paling panjang 300 huruf.
@@ -22,16 +21,22 @@ const PESAN = {
   lama: [504, "AI terlalu lama menjawab. Coba lagi. / The AI took too long to answer. Try again."],
 } as const;
 
-/** Dibaca tiap permintaan. Selain AI_KEY, yang kosong memakai nilai yang sama dengan .env.example. */
-function pengaturan() {
-  const { AI_KEY, AI_URL, AI_MODEL, AI_MODEL_CADANGAN, AI_BATAS_HARIAN } = process.env, batas = Number(AI_BATAS_HARIAN?.trim() || 300);
-  return {
-    kunci: AI_KEY?.trim() ?? "",
-    url: (AI_URL?.trim() || "https://api.groq.com/openai/v1").replace(/\/+$/, ""),
-    model: [...new Set([AI_MODEL?.trim() || "openai/gpt-oss-120b", ...(AI_MODEL_CADANGAN ?? "openai/gpt-oss-20b").split(",").map((m) => m.trim()).filter(Boolean)])],
-    batas: Number.isFinite(batas) ? batas : 300,
-  };
+// Dipakai kalau variabelnya tidak ada di .env. Jatah gpt-oss di Groq cuma 8.000 token per menit, dan max_tokens mungkin ikut dihitung.
+const GROQ = "api.groq.com", GOOGLE = "generativelanguage.googleapis.com";
+const BAWAAN: Record<string, { model: string[]; maks: number }> = {
+  [GROQ]: { model: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"], maks: 1500 },
+  [GOOGLE]: { model: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"], maks: MAKS_TOKEN },
+};
+
+interface Penyedia { awalan: string; kunci: string; url: string; host: string; model: string[]; maks: number }
+/** Satu penyedia dari .env, dibaca tiap permintaan. Kosong kalau kuncinya tidak ada. */
+function penyedia(awalan: "AI" | "AI2"): Penyedia[] {
+  const isi = (nama: string) => process.env[`${awalan}_${nama}`]?.trim();
+  const kunci = isi("KEY"), url = (isi("URL") || `https://${GROQ}/openai/v1`).replace(/\/+$/, ""), host = URL.canParse(url) ? new URL(url).host : "alamat-salah", bawaan = BAWAAN[host];
+  const model = [isi("MODEL") || bawaan?.model[0] || "", ...(isi("MODEL_CADANGAN")?.split(",") ?? bawaan?.model.slice(1) ?? [])].map((m) => m.trim()).filter(Boolean), maks = Number(isi("MAKS_TOKEN"));
+  return kunci && model.length ? [{ awalan, kunci, url, host, model: [...new Set(model)], maks: maks >= 1 ? Math.min(Math.floor(maks), MAKS_TOKEN) : bawaan?.maks ?? MAKS_TOKEN }] : [];
 }
+function batasHarian() { const batas = Number(process.env.AI_BATAS_HARIAN?.trim() || 300); return Number.isFinite(batas) ? batas : 300; }
 
 /** Permintaan dari web lain ditolak. Skrip di luar browser bisa memalsukan ini, jadi batas pemakaian tetap perlu. */
 function asalSendiri(req: express.Request) {
@@ -40,17 +45,34 @@ function asalSendiri(req: express.Request) {
   try { return new URL(req.get("Origin") ?? "").host === req.host; } catch { return false; } // browser tidak mengirim Sec-Fetch-Site di http biasa
 }
 
-// Hanya terpakai kalau AI_URL diarahkan ke Gemini. Gemini menandatangani tool call dan menolak panggilan berikutnya kalau tandanya hilang. Tanda dari model lain belum tentu
-// diterima, jadi pertanyaan yang sama dilanjutkan model yang sama. Kalau terpaksa pindah, dipakai nilai pengganti resmi dari Google:
-// https://ai.google.dev/gemini-api/docs/thought-signatures
+// Gemini menandatangani tool call dan menolak panggilan berikutnya kalau tandanya hilang. Tanda dari model lain belum tentu diterima,
+// jadi dipakai nilai pengganti resmi dari Google: https://ai.google.dev/gemini-api/docs/thought-signatures
 const PENGGANTI = "skip_thought_signature_validator";
-type Panggilan = { extra_content?: { google?: { thought_signature?: string } } };
+type Panggilan = { id?: string; thought_signature?: string; extra_content?: { google?: { thought_signature?: string } } };
 type Pesan = { role?: string; tool_calls?: Panggilan[] };
+type Pilihan = Penyedia & { nama: string; dipakai: string }; // satu model di satu penyedia. nama dipakai di log
 const tanda = (p: Panggilan) => p?.extra_content?.google?.thought_signature;
+const pengenal = (p: Panggilan) => p?.id || tanda(p) || "";
 
-export function perantaraAi({ batasWaktu = 60_000 } = {}) {
+/** Kegagalan sebelum stream dimulai. Selain "tunggu", artinya pindah model. "lewati" berarti model lain di penyedia itu juga percuma. */
+type Gagal = { sebab: "sibuk" | "besar" | "gagal" | "lama"; tunggu?: number; lewati?: boolean };
+async function bacaGagal(balasan: Response, pertama: boolean): Promise<Gagal> {
+  const { status } = balasan, ulang = pertama ? { tunggu: JEDA_ULANG } : {};
+  // Isi galat hanya dicocokkan di sini, tidak pernah diteruskan atau dicatat.
+  const isi = status === 400 ? await balasan.text() : "";
+  if (!balasan.bodyUsed) balasan.body?.cancel().catch(() => {});
+  if (status === 413 || /context_length|token.{0,80}(exceed|limit|too (long|large|many))|(exceed|limit|too (long|large|many)|reduce).{0,80}token|reduce the length/is.test(isi)) return { sebab: "besar" };
+  if (isi.includes('"failed_generation"')) return { sebab: "sibuk", ...ulang }; // Groq: modelnya salah menulis tool call
+  const nanti = status === 429 ? balasan.headers.get("Retry-After") : null;
+  if (nanti) { const ms = Number(nanti) * 1000 || Date.parse(nanti) - Date.now(); return { sebab: "sibuk", ...(ms <= TUNGGU_MAKS ? { tunggu: Math.max(ms, 0) } : {}) }; }
+  if (SEMENTARA.has(status)) return { sebab: "sibuk", ...ulang };
+  return { sebab: "gagal", lewati: status !== 404 }; // 404: nama modelnya salah atau sudah dihapus
+}
+
+/** batasWaktu untuk seluruh panggilan, batasCoba untuk menunggu balasan pertama dari satu model. */
+export function perantaraAi({ batasWaktu = 55_000, batasCoba = 20_000 } = {}) {
   // Semua hitungan hanya di memori, jadi mulai dari nol lagi kalau server dinyalakan ulang.
-  const kunjungan = new Map<string, number[]>(), pembuat = new Map<string, string>();
+  const kunjungan = new Map<string, number[]>(), pembuat = new Map<string, string>(); // pengenal tool call -> model yang membuatnya
   let harian = { hari: "", jumlah: 0 };
 
   const tolak = (res: express.Response, alasan: keyof typeof PESAN) => { res.status(PESAN[alasan][0]).type("text/plain").send(PESAN[alasan][1]); };
@@ -67,72 +89,91 @@ export function perantaraAi({ batasWaktu = 60_000 } = {}) {
     if (harian.hari !== hari) harian = { hari, jumlah: 0 };
     return harian.jumlah < batas && ++harian.jumlah > 0;
   }
-  function catatTanda(aliran: string, model: string) {
-    for (const baris of aliran.split("\n")) {
-      if (!baris.includes("thought_signature")) continue;
-      try { for (const p of JSON.parse(baris.replace(/^data:/, "")).choices[0].delta.tool_calls ?? []) { const t = tanda(p); if (t) pembuat.set(t, model); } } catch { /* bukan potongan tool call */ }
+  /** Mencatat model pembuat tiap tool call, dan mengembalikan jumlah token kalau penyedianya mengirimkannya. */
+  function bacaAliran(teks: string, nama: string) {
+    let token = "";
+    for (const baris of teks.split("\n")) {
+      if (!/"(tool_calls|usage)"/.test(baris)) continue;
+      try {
+        const j = JSON.parse(baris.replace(/^data:/, "")), u = j.usage ?? j.x_groq?.usage;
+        for (const p of j.choices?.[0]?.delta?.tool_calls ?? []) if (pengenal(p)) pembuat.set(pengenal(p), nama);
+        if (u) token = ` token ${Number(u.prompt_tokens)}+${Number(u.completion_tokens)}`;
+      } catch { /* bukan potongan JSON */ }
     }
     for (const t of pembuat.keys()) { if (pembuat.size <= 500) break; pembuat.delete(t); }
+    return token;
   }
-  function urutanModel(model: string[], pesan: Pesan[]) {
-    const akhir = pesan.at(-1)?.role === "tool" ? pesan.flatMap((p) => p?.tool_calls ?? []).map(tanda).filter((t) => t !== undefined).at(-1) : undefined;
-    const asal = akhir && pembuat.get(akhir), utama = asal && model.includes(asal) ? asal : model[0]!;
-    return [utama, utama, ...model.filter((m) => m !== utama)];
+  /** Lanjutan satu pertanyaan didahulukan ke model yang membuat tool call-nya, supaya tidak menunggu lagi model yang tadi lambat. */
+  function urutan(semua: Pilihan[], pesan: Pesan[]) {
+    const akhir = pesan.at(-1)?.role === "tool" ? pesan.filter((p) => p?.tool_calls?.length).at(-1)?.tool_calls?.at(-1) : undefined, asal = akhir && pembuat.get(pengenal(akhir));
+    return [...semua.filter((c) => c.nama === asal), ...semua.filter((c) => c.nama !== asal)];
   }
-  const untukModel = (pesan: Pesan[], model: string) => pesan.map((p) => !Array.isArray(p?.tool_calls) ? p : { ...p, tool_calls: p.tool_calls.map((c) => {
-    const asal = pembuat.get(tanda(c) ?? "");
-    return !asal || asal === model ? c : { ...c, extra_content: { ...c.extra_content, google: { ...c.extra_content!.google, thought_signature: PENGGANTI } } };
-  }) });
+  /** Tanda milik Gemini hanya dikirim ke Google. Tool call buatan model lain diberi nilai pengganti. Selain itu pesannya diteruskan apa adanya. */
+  const untuk = ({ host, nama }: Pilihan, pesan: Pesan[]) => pesan.map((p) => {
+    if (!Array.isArray(p?.tool_calls)) return p;
+    if (host !== GOOGLE) return { ...p, tool_calls: p.tool_calls.map(({ extra_content: _isi, thought_signature: _tanda, ...c }) => c) };
+    const asal = p.tool_calls.map((c) => pembuat.get(pengenal(c))).find(Boolean);
+    if (asal ? asal === nama : p.tool_calls.some(tanda)) return p;
+    return { ...p, tool_calls: p.tool_calls.map((c, i) => i && !tanda(c) ? c : { ...c, extra_content: { ...c.extra_content, google: { ...c.extra_content?.google, thought_signature: PENGGANTI } } }) };
+  });
 
+  const tersedia = () => [...penyedia("AI"), ...penyedia("AI2")]; // yang kedua dipakai kalau yang pertama gagal
   const ai = express.Router();
   ai.post("/chat/completions", (req, res, next) => {
     res.set("Cache-Control", "no-store");
-    if (!asalSendiri(req)) tolak(res, "asal"); else if (!pengaturan().kunci) tolak(res, "mati"); else if (!bolehIp(req.ip ?? "")) tolak(res, "sering"); else next();
+    if (!asalSendiri(req)) tolak(res, "asal"); else if (!tersedia().length) tolak(res, "mati"); else if (!bolehIp(req.ip ?? "")) tolak(res, "sering"); else next();
   }, express.json({ limit: UKURAN }), async (req, res) => {
     const { messages, tools = [], n = 1 } = req.body ?? {};
     if (!Array.isArray(messages) || !messages.length || !Array.isArray(tools) || n !== 1) return tolak(res, "bentuk");
-    const { kunci, url, model, batas } = pengaturan(), batal = new AbortController(), { signal } = batal;
+    const batas = batasHarian(), batal = new AbortController(), { signal } = batal, sebab = new Set<Gagal["sebab"]>(), dilewati = new Set<string>();
     let habisWaktu = false;
     const jam = setTimeout(() => { habisWaktu = true; batal.abort(); }, batasWaktu);
     res.on("close", () => { clearTimeout(jam); batal.abort(); });
 
-    for (const [i, nama] of urutanModel(model, messages).entries()) {
-      if (i === 1) await jeda(JEDA_ULANG, undefined, { signal }).catch(() => {});
-      if (signal.aborted) break;
+    const pilihan = urutan(tersedia().flatMap((p) => p.model.map((dipakai) => ({ ...p, dipakai, nama: `${p.host} ${dipakai}` }))), messages);
+    for (let i = 0, diulang = false; i < pilihan.length && !signal.aborted;) {
+      const p = pilihan[i]!, lanjut = () => { i++; diulang = false; };
+      if (dilewati.has(p.awalan)) { lanjut(); continue; }
       if (!ambilJatah(batas)) return tolak(res, "habis");
-      const mulai = Date.now();
+      const mulai = Date.now(), coba = new AbortController(), jamCoba = setTimeout(() => coba.abort(), batasCoba);
       // Hanya ini yang dicatat. Isi percakapan, IP, kunci, dan pesan galat penyedia jangan pernah masuk log.
-      const catat = (status: number | string) => console.log(`${new Date().toISOString()} AI ${nama} ${status} ${Date.now() - mulai} ms`);
+      const catat = (status: number | string, token = "") => console.log(`${new Date().toISOString()} AI ${p.nama} ${status} ${Date.now() - mulai} ms${token}`);
+      const gagal = async ({ sebab: s, tunggu, lewati }: Gagal) => {
+        sebab.add(s); if (lewati) dilewati.add(p.awalan);
+        if (tunggu === undefined || diulang) lanjut(); else { diulang = true; await jeda(tunggu, undefined, { signal }).catch(() => {}); }
+      };
       let balasan: Response, pembaca: ReadableStreamDefaultReader<Uint8Array>, potongan: Awaited<ReturnType<typeof pembaca.read>>;
       try {
-        balasan = await fetch(`${url}/chat/completions`, {
-          method: "POST", signal, redirect: "error", headers: { "Content-Type": "application/json", Authorization: `Bearer ${kunci}` },
-          body: JSON.stringify({ model: nama, messages: untukModel(messages, nama), ...(tools.length ? { tools, tool_choice: "auto" } : {}), stream: true, max_tokens: MAKS_TOKEN,
-            ...(nama.includes("gpt-oss") ? { reasoning_effort: "low" } : {}) }), // berpikir singkat, supaya hemat kuota
+        balasan = await fetch(`${p.url}/chat/completions`, {
+          method: "POST", signal: AbortSignal.any([signal, coba.signal]), redirect: "error", headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.kunci}` },
+          body: JSON.stringify({ model: p.dipakai, messages: untuk(p, messages), ...(tools.length ? { tools, tool_choice: "auto" } : {}), stream: true, max_tokens: p.maks,
+            ...(BAWAAN[p.host] ? { stream_options: { include_usage: true } } : {}), // supaya jumlah tokennya ikut dikirim
+            ...(p.dipakai.includes("gpt-oss") ? { reasoning_effort: "low" } : {}) }), // berpikir singkat, supaya hemat jatah
         });
-        if (!balasan.ok) {
-          // Groq menjawab 400 kalau modelnya salah menulis tool call, dan itu boleh diulang. Isi galatnya hanya dicocokkan di sini.
-          const salahTulis = balasan.status === 400 && (await balasan.text()).includes('"failed_generation"');
-          catat(balasan.status);
-          if (!balasan.bodyUsed) balasan.body?.cancel().catch(() => {});
-          if (salahTulis || SEMENTARA.has(balasan.status)) continue;
-          return tolak(res, balasan.status === 413 ? "besar" : "gagal");
-        }
+        if (!balasan.ok) { const g = await bacaGagal(balasan, i === 0); catat(balasan.status); await gagal(g); continue; }
         pembaca = balasan.body!.getReader();
-        potongan = await pembaca.read(); // selama belum ada isi, masih boleh diulang atau dijawab dengan pesan
-      } catch { catat(habisWaktu ? "habis-waktu" : signal.aborted ? "dibatalkan" : "tidak-tersambung"); continue; }
+        potongan = await pembaca.read(); // selama belum ada isi, masih boleh diulang, pindah model, atau dijawab dengan pesan
+      } catch {
+        const lama = coba.signal.aborted && !signal.aborted;
+        catat(habisWaktu || lama ? "habis-waktu" : signal.aborted ? "dibatalkan" : "tidak-tersambung");
+        await gagal(lama ? { sebab: "lama" } : { sebab: "sibuk", ...(i === 0 ? { tunggu: JEDA_ULANG } : {}) });
+        continue;
+      } finally { clearTimeout(jamCoba); }
       res.set({ "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" });
+      let token = "";
       const aliran = async function* () {
         const dekode = new TextDecoder(); let teks = "";
         for (; !potongan.done; potongan = await pembaca.read()) { teks += dekode.decode(potongan.value, { stream: true }); yield potongan.value; }
-        catatTanda(teks, nama);
+        token = bacaAliran(teks, p.nama);
       };
       // Yang terputus di tengah sengaja diputus juga ke browser, supaya jawaban separuh tidak terlihat utuh.
-      try { await pipeline(aliran, res); catat(balasan.status); }
+      try { await pipeline(aliran, res); catat(balasan.status, token); }
       catch { catat(habisWaktu ? "habis-waktu" : "terputus"); }
       return;
     }
-    if (habisWaktu) tolak(res, "lama"); else if (!signal.aborted) tolak(res, "sibuk");
+    if (signal.aborted && !habisWaktu) return;
+    const satunya = (s: Gagal["sebab"]) => sebab.size === 1 && sebab.has(s);
+    tolak(res, habisWaktu || satunya("lama") ? "lama" : satunya("besar") ? "besar" : sebab.has("sibuk") || sebab.has("lama") ? "sibuk" : "gagal");
   });
   ai.use((_req, res) => { tolak(res, "alamat"); });
   // Galat pembaca JSON membawa isi permintaannya, jadi jangan sampai ke pencatat galat di app.ts.
