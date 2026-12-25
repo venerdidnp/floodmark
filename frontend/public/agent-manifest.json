@@ -1,0 +1,78 @@
+{
+  "brand": "floodmark",
+  "networks": [
+    {
+      "name": "floodmark",
+      "front_man": "floodmark_assistant",
+      "hocon": "./floodmark.network.json",
+      "description": "Tanya catatan banjir desa, status hujan BMKG, dan langkah siaga. Ask about village flood records, BMKG rain status and flood preparedness.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "What flood records does Kedungbanteng village have, and what are the sources?",
+        "Are there any flood records for Sidodadi?",
+        "Is heavy rain expected in Trosobo in the next three days?",
+        "What should I prepare at home before heavy rain?",
+        "Will Kedungbanteng flood next month?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "floodmark",
+    "front_man": "floodmark_assistant",
+    "available": false,
+    "reason": "The agent runs in the visitor's browser; this site hosts no public MCP server."
+  },
+  "theme": {
+    "primary": "#0b5563"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "floodmark",
+        "front_man": "floodmark_assistant",
+        "aliases": [
+          "floodmark",
+          "floodmark_assistant"
+        ],
+        "url": "floodmark"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "check_village",
+      "get_preparedness_guide",
+      "open_village_on_page"
+    ]
+  }
+}

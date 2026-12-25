@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "floodmark",
+  "front_man": "floodmark_assistant",
+  "available": false,
+  "reason": "The agent runs in the visitor's browser; this site hosts no public MCP server."
+}

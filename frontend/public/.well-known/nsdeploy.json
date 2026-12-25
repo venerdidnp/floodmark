@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "floodmark",
+      "front_man": "floodmark_assistant",
+      "aliases": [
+        "floodmark",
+        "floodmark_assistant"
+      ],
+      "url": "floodmark"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
