@@ -6,7 +6,8 @@
     "dev": "concurrently -k -n api,web -c blue,cyan \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
     "start": "npm --prefix backend start",
-    "test": "npm --prefix backend test && npm --prefix frontend test"
+    "test": "npm --prefix backend test && npm --prefix frontend test",
+    "cek-ai": "node frontend/test-agent/cek-ai.mjs"
   },
   "devDependencies": { "concurrently": "^9.0.0" }
 }
