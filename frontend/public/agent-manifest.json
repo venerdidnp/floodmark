@@ -5,13 +5,14 @@
       "name": "floodmark",
       "front_man": "floodmark_assistant",
       "hocon": "./floodmark.network.json",
-      "description": "Tanya catatan banjir desa, status hujan BMKG, dan langkah siaga. Ask about village flood records, BMKG rain status and flood preparedness.",
+      "description": "Tanya catatan banjir desa atau kecamatan, status hujan BMKG, dan langkah siaga. Ask about flood records in a village or district, BMKG rain status and flood preparedness.",
       "tags": [
         "agentified-website"
       ],
       "sample_queries": [
         "What flood records does Kedungbanteng village have, and what are the sources?",
         "Are there any flood records for Sidodadi?",
+        "Is there an active warning in Buduran district, and which villages there have flood records?",
         "Is heavy rain expected in Trosobo in the next three days?",
         "What should I prepare at home before heavy rain?",
         "Will Kedungbanteng flood next month?"
@@ -72,6 +73,7 @@
     "bridge": "./bridge/action-bridge.html",
     "agentTools": [
       "check_village",
+      "check_district",
       "get_preparedness_guide",
       "open_village_on_page"
     ]

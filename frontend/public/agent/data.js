@@ -85,9 +85,43 @@ async function cekDesa({ village, district }) {
     console.warn(e);
     return { status: "error", meaning: "Floodmark's village list could not be read, so nothing was checked. Try again in a moment." };
   }
+  const jugaKecamatan = !district && rapat(desa.kecamatan) === rapat(desa.desa);
   const coba = (jalur) => ambil(jalur).catch((e) => { console.warn(e); return null; });
   const [kejadian, status] = await Promise.all([coba(`kejadian/${desa.adm4}`), coba(`status/${desa.adm4}`)]);
-  return { status: "found", ...tempat(desa), today: hari(tanggalWib(new Date())), page_url: new URL(`../#cek/${desa.adm4}`, import.meta.url).href, ...catatanBanjir(kejadian), rain: hujan(status) };
+  return { status: "found", ...tempat(desa), ...(jugaKecamatan && { note: `${desa.desa} is also a district. Unless the visitor meant only the village, call check_district and answer for the district first.` }), today: hari(tanggalWib(new Date())), page_url: new URL(`../#cek/${desa.adm4}`, import.meta.url).href, ...catatanBanjir(kejadian), rain: hujan(status) };
+}
+
+/** Sekecamatan tidak punya prakiraan hujan, karena prakiraan BMKG dibuat per desa. */
+async function cekKecamatan({ district, regency = "" }) {
+  let r;
+  try { r = await ambil(`kecamatan?nama=${encodeURIComponent(district)}&kabupaten=${encodeURIComponent(regency)}`); } catch (e) {
+    console.warn(e);
+    return { status: "error", meaning: "Floodmark's district list could not be read, so nothing was checked. Try again in a moment." };
+  }
+  const daerah = (k) => ({ district: k.kecamatan, regency: k.kotkab }), [k] = r.cocok, senama = r.desaSenama.map((d) => `${d.desa} in ${d.kecamatan}`).join(", ");
+  if (r.cocok.length > 1) return { status: "ambiguous", meaning: "Several regencies have a district with this name. Ask the visitor which one, then call again with its regency.", options: r.cocok.map(daerah) };
+  if (!k) return {
+    status: "not_found", similar: r.mirip.map(daerah),
+    meaning: senama ? `No district has this name, but a village does: ${senama}. Call check_village.` : "No district with exactly this name. Floodmark knows districts in Lamongan, Sidoarjo and Surabaya only. Ask the visitor whether they meant one listed in similar.",
+  };
+  const jumlah = k.catatan?.reduce((n, d) => n + d.jumlah, 0) ?? null, { terbaca, aktif, diperbarui } = k.peringatan;
+  return {
+    status: "found", ...daerah(k), today: hari(tanggalWib(new Date())), villages: k.desa.map((d) => d.desa).join(", "),
+    ...(senama && { also_village: `${senama}. After the district answer, offer to check that village.` }),
+    ...(rapat(k.kotkab.replace(/^(Kabupaten|Kota) /, "")) === rapat(k.kecamatan) && { note: "The regency has the same name. This result is only for the district." }),
+    ...(k.catatan === null ? { records_error: "The flood records could not be read. This does not mean there are none." } : {
+      covered: k.tercakup, record_count: jumlah, villages_with_records: k.catatan.map((d) => ({ village: d.desa, record_count: d.jumlah, newest: d.terbaru })),
+      records_meaning: !k.tercakup ? "Floodmark has collected flood records only for Sidoarjo regency so far. Nothing has been collected for this district, so its flood history is unknown."
+        : jumlah === 0 ? "No record found. This does not mean the district has never flooded." : "Flood records from news and BPBD reports. One flood can have several records, so this is not a number of floods. For dates and sources, call check_village.",
+    }),
+    warning: {
+      ...(!terbaca && !aktif ? { level: "unknown", meaning: "BMKG warnings could not be read. This does not mean there is none." }
+        : aktif ? { level: "active", title: aktif.judul, from: waktuWib(aktif.mulai), until: waktuWib(aktif.sampai) }
+        : { level: "none", meaning: "No BMKG early warning is active for this district now. This does not promise that no flood will happen." }),
+      source: "BMKG (bmkg.go.id)", checked_at: waktuWib(diperbarui),
+    },
+    forecast: "Not included: BMKG forecasts are per village. For rain in the next 3 days, call check_village.",
+  };
 }
 
 const KEADAAN = { before_rain: "siap", water_rising: "naik", evacuating: "mengungsi", trapped: "terjebak", after_flood: "surut" };
@@ -109,6 +143,12 @@ export const AKSI_BACA = [
     description: "Read one village's flood records and BMKG rain status in Sidoarjo, Lamongan or Surabaya, with today's date. Call it before saying anything about a village's floods or rain, and again when the visitor asks for the current rain. The name must match exactly: with status ambiguous or not_found, ask the visitor instead of choosing.",
     inputSchema: { type: "object", additionalProperties: false, required: ["village"], properties: { village: teks("Village (desa or kelurahan) name only, such as Kedungbanteng."), district: teks("Its district (kecamatan), when the visitor gave it or chose it from the options.") } },
     execute: cekDesa,
+  },
+  {
+    name: "check_district", effect: "read",
+    description: "Read one whole district (kecamatan) in Sidoarjo, Lamongan or Surabaya: active BMKG warnings, and which villages have flood records. Use it for \"daerah X\", \"kecamatan X\" or a name that is a district. The name must match exactly. Districts in Sidoarjo: Balongbendo, Buduran, Candi, Gedangan, Jabon, Krembung, Krian, Porong, Prambon, Sedati, Sidoarjo, Sukodono, Taman, Tanggulangin, Tarik, Tulangan, Waru, Wonoayu.",
+    inputSchema: { type: "object", additionalProperties: false, required: ["district"], properties: { district: teks("District name only, such as Buduran."), regency: teks("Its regency or city, when the visitor gave it or chose it from the options.") } },
+    execute: cekKecamatan,
   },
   {
     name: "get_preparedness_guide", effect: "read",

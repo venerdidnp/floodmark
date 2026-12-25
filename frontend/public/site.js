@@ -1,5 +1,5 @@
 // Memasang asisten di panel Tanya yang ada di index.html. Buka dan tutup panelnya diurus src/tanya.ts.
-const SAPAAN = "Aku bisa mengecek catatan banjir dan hujan di satu desa, atau memberi langkah siaga banjir. Tulis nama desanya.\n\nI can check one village's flood records and rain status, or give flood preparedness steps. Type the village's name.";
+const SAPAAN = "Aku bisa mengecek catatan banjir dan peringatan hujan di satu desa atau kecamatan, atau memberi langkah siaga banjir. Tulis nama tempatnya.\n\nI can check flood records and rain warnings for one village or district, or give flood preparedness steps. Type the place name.";
 
 export async function pasang() {
   const tulis = (teks) => { document.getElementById("assistant-status").textContent = teks; };

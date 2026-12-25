@@ -4,8 +4,8 @@ import express from "express";
 import { perantaraAi } from "./ai.js";
 import { ambilCuaca, ambilPeringatan } from "./bmkg.js";
 import { berkasData } from "./berkas.js";
-import { kejadianDesa } from "./kejadian.js";
-import { cariDesa, cariKode } from "./lokasi.js";
+import { kejadianDesa, kejadianKecamatan } from "./kejadian.js";
+import { cariDesa, cariKecamatan, cariKode, desaBernama, kecamatanMirip, type Kecamatan } from "./lokasi.js";
 import { petaGenangan, riwayatDiTitik } from "./riwayat.js";
 import { hitungStatus } from "./status.js";
 import { sajikanWeb } from "./web.js";
@@ -30,6 +30,26 @@ app.get("/api/kejadian/:adm4", (req, res) => {
   const desa = cariKode(req.params.adm4);
   if (!desa) { res.status(404).json({ pesan: "Desa tidak ditemukan." }); return; }
   res.json(kejadianDesa(desa));
+});
+
+async function isiKecamatan(k: Kecamatan) {
+  // Prakiraan hujan berlaku per desa. Dari cuaca satu desa hanya letaknya yang dipakai, untuk mencocokkan wilayah peringatan.
+  const [cuaca, peringatan, kejadian] = await Promise.all([coba(ambilCuaca(k.desa[0]!.adm4)), coba(ambilPeringatan("Jawa Timur")), coba((async () => kejadianKecamatan(k))())]);
+  const status = hitungStatus(cuaca, peringatan, k.kecamatan);
+  return {
+    kode: k.kode, kecamatan: k.kecamatan, kotkab: k.kotkab, desa: k.desa.map(({ adm4, desa }) => ({ adm4, desa })),
+    tercakup: kejadian?.tercakup ?? null, catatan: kejadian?.catatan ?? null, // null = gagal dibaca, bukan 0 catatan
+    peringatan: { terbaca: peringatan !== null, aktif: status.peringatan, diperbarui: status.diperbarui },
+  };
+}
+/** Satu kecamatan menurut namanya. cocok berisi lebih dari satu kalau namanya sama di beberapa kabupaten. */
+app.get("/api/kecamatan", async (req, res) => {
+  const nama = String(req.query.nama ?? "").trim(), cocok = cariKecamatan(nama, String(req.query.kabupaten ?? ""));
+  if (!nama) { res.status(400).json({ pesan: "nama wajib diisi." }); return; }
+  res.set("Cache-Control", "no-store").json({
+    cocok: await Promise.all(cocok.map(isiKecamatan)), desaSenama: desaBernama(nama),
+    mirip: cocok.length ? [] : kecamatanMirip(nama).map(({ kecamatan, kotkab }) => ({ kecamatan, kotkab })),
+  });
 });
 
 app.get("/api/riwayat", async (req, res) => {

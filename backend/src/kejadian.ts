@@ -1,7 +1,7 @@
 // Catatan banjir per desa dari berita dan laporan BPBD. Cara menambahnya ada di README.
 import { readFileSync } from "node:fs";
 import { berkasData } from "./berkas.js";
-import { cariKode, type Desa } from "./lokasi.js";
+import { cariKode, type Desa, type Kecamatan } from "./lokasi.js";
 
 export interface Catatan {
   adm4: string; tanggal: string;
@@ -25,5 +25,14 @@ export function kejadianDesa({ adm4 }: Desa, semua = bacaCatatan()): Kejadian {
     catatan: semua.filter((c) => c.adm4 === adm4).sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
     sekitar: [...jumlah].map(([kode, n]) => ({ adm4: kode, desa: cariKode(kode)?.desa ?? kode, jumlah: n }))
       .sort((a, b) => b.jumlah - a.jumlah || a.desa.localeCompare(b.desa)),
+  };
+}
+
+/** Desa yang punya catatan di satu kecamatan, terbanyak dulu. */
+export function kejadianKecamatan({ kode, desa }: Kecamatan, semua = bacaCatatan()) {
+  return {
+    tercakup: `${kode}.`.startsWith(CAKUPAN),
+    catatan: desa.map((d) => ({ adm4: d.adm4, desa: d.desa, tanggal: semua.filter((c) => c.adm4 === d.adm4).map((c) => c.tanggal).sort() })).filter((d) => d.tanggal.length)
+      .map(({ tanggal, ...d }) => ({ ...d, jumlah: tanggal.length, terbaru: tanggal.at(-1)! })).sort((a, b) => b.jumlah - a.jumlah || a.desa.localeCompare(b.desa)),
   };
 }

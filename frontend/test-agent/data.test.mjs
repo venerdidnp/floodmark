@@ -1,12 +1,14 @@
 // Isi jawaban agent: harus sama untuk halaman sendiri dan untuk web lain, dan tidak boleh menyesatkan.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { atur, api, catatan, KEDUNGBANTENG, status } from "./api-tiruan.mjs";
+import { atur, api, catatan, jawabKecamatan, kecamatan, KEDUNGBANTENG, status } from "./api-tiruan.mjs";
 import { NOMOR, PANDUAN, SUMBER } from "../public/agent/panduan.js";
 
 console.warn = () => {}; // kegagalan di bawah memang disengaja
 const daftar = async (berkas) => { const isi = new Map(); (await import(berkas)).registerActions({ register: (a) => isi.set(a.name, a) }); return isi; };
 const halaman = await daftar("../public/site-actions.js"), bridge = await daftar("../public/bridge/bridge-actions.js");
+const cekKec = (district, regency) => halaman.get("check_district").execute(regency ? { district, regency } : { district });
 const cek = (village, district) => halaman.get("check_village").execute(district ? { village, district } : { village });
 
 test("nama desa: huruf besar, spasi, dan kata desa/kelurahan diabaikan", async () => {
@@ -97,6 +99,50 @@ test("daftar desa yang gagal dibaca bukan berarti desanya tidak ada", async () =
   atur({ lokasi: 500 });
   assert.equal((await cek("Kedungbanteng")).status, "error");
 });
+test("kecamatan: catatan per desa, peringatan, dan tanpa prakiraan hujan sekecamatan", async () => {
+  atur({ kecamatan: { ...jawabKecamatan(kecamatan({ catatan: [{ adm4: "a", desa: "Entalsewu", jumlah: 3, terbaru: "2026-01-22" }, { adm4: "b", desa: "Buduran", jumlah: 1, terbaru: "2025-12-26" }], peringatan: { terbaca: true, aktif: { judul: "Hujan Lebat", mulai: "2026-12-25T17:40:00+07:00", sampai: "2026-12-25T21:00:00+07:00" }, diperbarui: "2026-12-25T01:05:00.000Z" } })), desaSenama: [{ desa: "Buduran", kecamatan: "Buduran" }] } });
+  const r = await cekKec("Buduran", "Sidoarjo");
+  assert.equal(api.diminta[0], "kecamatan/nama=Buduran&kabupaten=Sidoarjo");
+  assert.deepEqual([r.status, r.district, r.regency, r.covered, r.record_count, r.villages], ["found", "Buduran", "Kabupaten Sidoarjo", true, 4, "Buduran, Entalsewu"]);
+  assert.deepEqual(r.villages_with_records[0], { village: "Entalsewu", record_count: 3, newest: "2026-01-22" });
+  assert.match(r.records_meaning, /not a number of floods/);
+  assert.match(r.also_village, /Buduran in Buduran.*offer to check that village/);
+  assert.deepEqual([r.warning.level, r.warning.title, r.warning.until, r.warning.checked_at], ["active", "Hujan Lebat", "2026-12-25 21:00 WIB", "2026-12-25 08:05 WIB"]);
+  assert.equal(r.rain, undefined); assert.match(r.forecast, /per village/);
+});
+test("kecamatan: 0 catatan, belum tercakup, dan gagal dibaca adalah tiga jawaban yang berbeda", async () => {
+  atur();
+  const kosong = await cekKec("Buduran");
+  assert.deepEqual([kosong.record_count, kosong.records_meaning], [0, "No record found. This does not mean the district has never flooded."]);
+  assert.deepEqual([kosong.warning.level, /does not promise/.test(kosong.warning.meaning)], ["none", true]);
+  atur({ kecamatan: jawabKecamatan(kecamatan({ kecamatan: "Turi", tercakup: false })) });
+  assert.match((await cekKec("Turi")).records_meaning, /only for Sidoarjo.*unknown/);
+  atur({ kecamatan: jawabKecamatan(kecamatan({ tercakup: null, catatan: null, peringatan: { terbaca: false, aktif: null, diperbarui: "2026-12-25T01:05:00.000Z" } })) });
+  const gagal = await cekKec("Buduran");
+  assert.equal(gagal.record_count, undefined); assert.match(gagal.records_error, /could not be read/);
+  assert.deepEqual([gagal.warning.level, /does not mean there is none/.test(gagal.warning.meaning)], ["unknown", true]);
+  for (const kecamatan of [500, new TypeError("putus")]) { atur({ kecamatan }); assert.equal((await cekKec("Buduran")).status, "error"); }
+});
+test("kecamatan: nama yang sama di beberapa kabupaten ditanyakan, dan nama desa diarahkan ke check_village", async () => {
+  atur({ kecamatan: jawabKecamatan(kecamatan({ kecamatan: "Glagah" }), kecamatan({ kecamatan: "Glagah", kotkab: "Kabupaten Lain" })) });
+  const dua = await cekKec("Glagah");
+  assert.equal(dua.status, "ambiguous"); assert.deepEqual(dua.options.map((d) => d.regency), ["Kabupaten Sidoarjo", "Kabupaten Lain"]);
+  atur({ kecamatan: { cocok: [], mirip: [], desaSenama: [{ desa: "Trosobo", kecamatan: "Taman" }] } });
+  assert.match((await cekKec("Trosobo")).meaning, /Trosobo in Taman\. Call check_village/);
+  atur({ kecamatan: { cocok: [], mirip: [{ kecamatan: "Buduran", kotkab: "Kabupaten Sidoarjo" }], desaSenama: [] } });
+  const salah = await cekKec("Budurann");
+  assert.deepEqual([salah.status, salah.similar], ["not_found", [{ district: "Buduran", regency: "Kabupaten Sidoarjo" }]]);
+  // Kebalikannya: desa yang namanya juga nama kecamatan memberi tahu agent.
+  atur({ lokasi: [{ adm4: "35.15.18.2010", desa: "Waru", kecamatan: "Waru", kotkab: "Kabupaten Sidoarjo" }] });
+  assert.match((await cek("Waru")).note, /also a district.*call check_district/);
+  assert.equal((await cek("Waru", "Waru")).note, undefined);
+});
+test("kecamatan yang namanya sama dengan kabupatennya diberi keterangan, dan daftar kecamatan di deskripsi aksi cocok dengan datanya", async () => {
+  atur({ kecamatan: jawabKecamatan(kecamatan({ kecamatan: "Sidoarjo" })) });
+  assert.match((await cekKec("Sidoarjo")).note, /only for the district/);
+  const lokasi = JSON.parse(await readFile(new URL("../../backend/data/lokasi.json", import.meta.url), "utf8")), nama = [...new Set(lokasi.filter((d) => d[0].startsWith("35.15.")).map((d) => d[2]))].sort();
+  assert.ok(halaman.get("check_district").description.endsWith(`Districts in Sidoarjo: ${nama.join(", ")}.`), nama.join(", "));
+});
 test("panduan agent berasal dari isi layar Panduan, lengkap dengan nomor darurat", async () => {
   const aksi = halaman.get("get_preparedness_guide"), judul = [];
   for (const situation of aksi.inputSchema.properties.situation.enum) {
@@ -110,8 +156,8 @@ test("panduan agent berasal dari isi layar Panduan, lengkap dengan nomor darurat
   assert.deepEqual(judul, PANDUAN.map((p) => p.judul));
 });
 test("web lain mendapat jawaban yang sama, tapi tidak bisa membuka desa di halaman", async () => {
-  assert.deepEqual([...halaman.keys()], ["check_village", "get_preparedness_guide", "open_village_on_page"]);
-  assert.deepEqual([...bridge.keys()], ["check_village", "get_preparedness_guide"]);
+  assert.deepEqual([...halaman.keys()], ["check_village", "check_district", "get_preparedness_guide", "open_village_on_page"]);
+  assert.deepEqual([...bridge.keys()], ["check_village", "check_district", "get_preparedness_guide"]);
   for (const [nama, a] of bridge) {
     assert.deepEqual([a.effect, a.availability, a.callerOrigins], ["read", "bridge", ["*"]]);
     assert.equal(a.execute, halaman.get(nama).execute);

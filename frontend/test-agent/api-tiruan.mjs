@@ -11,8 +11,11 @@ const NORMAL = {
   hari: [{ tanggal: "2026-12-25", keterangan: "Hujan Ringan", lebat: false }, { tanggal: "2026-12-26", keterangan: "Berawan", lebat: false }, { tanggal: "2026-12-27", keterangan: "Cerah", lebat: false }],
 };
 
-export const api = { lokasi: null, kejadian: null, status: null, diminta: [] };
-export function atur(isi = {}) { Object.assign(api, { lokasi: null, kejadian: { tercakup: true, catatan: [], sekitar: [] }, status: NORMAL, diminta: [] }, isi); }
+export const kecamatan = (isi = {}) => ({ kode: "35.15.15", kecamatan: "Buduran", kotkab: "Kabupaten Sidoarjo", desa: [{ adm4: "35.15.15.2004", desa: "Buduran" }, { adm4: "35.15.15.2001", desa: "Entalsewu" }], tercakup: true, catatan: [], peringatan: { terbaca: true, aktif: null, diperbarui: "2026-12-25T01:05:00.000Z" }, ...isi });
+export const jawabKecamatan = (...cocok) => ({ cocok, mirip: [], desaSenama: [] });
+
+export const api = { lokasi: null, kejadian: null, status: null, kecamatan: null, diminta: [] };
+export function atur(isi = {}) { Object.assign(api, { lokasi: null, kecamatan: jawabKecamatan(kecamatan()), kejadian: { tercakup: true, catatan: [], sekitar: [] }, status: NORMAL, diminta: [] }, isi); }
 export const status = (isi) => ({ ...NORMAL, ...isi });
 atur();
 
