@@ -5,7 +5,9 @@ export async function pasang() {
   const tulis = (teks) => { document.getElementById("assistant-status").textContent = teks; };
   try {
     // Dimuat di sini, supaya runtime yang hilang atau rusak tidak ikut merusak halaman.
-    const { boot } = await import("./runtime/index.js");
+    const { boot } = await import("./runtime/index.js"), { randomUuid } = await import("./runtime/web-crypto.js");
+    // Browser tidak menyediakan ini di http biasa, misalnya saat HP membuka alamat Network. Tanpa ini runtime gagal menjalankan aksi.
+    if (!crypto.randomUUID) crypto.randomUUID = () => randomUuid({ getRandomValues: (b) => crypto.getRandomValues(b) });
     const { engine } = await boot("#agent-app", { originUrl: new URL("./", import.meta.url).href, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", import.meta.url).href });
     document.getElementById("ns-input").setAttribute("aria-label", "Pertanyaanmu / Your question");
     const bawaan = engine.publisherFundedLLM; // false kalau pengunjung memakai kuncinya sendiri
