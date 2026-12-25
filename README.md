@@ -72,26 +72,58 @@ Catatan banjir tidak dipakai untuk status siaga atau notifikasi. Itu hanya dari 
 
 ## Tanya floodmark
 
-Menu **Tanya** membuka asisten yang bisa mengecek catatan banjir dan hujan di satu desa, memberi langkah siaga, dan membuka satu desa di halaman. Asistennya jalan di browser pengunjung dengan kunci AI milik pengunjung. Floodmark tidak punya server AI dan tidak menerima kuncinya.
+Menu **Tanya** membuka asisten yang bisa mengecek catatan banjir dan hujan di satu desa, memberi langkah siaga, dan membuka satu desa di halaman. Pengunjung bisa langsung bertanya tanpa kunci. AI-nya Google Gemini, dipanggil lewat server floodmark memakai kunci pemilik situs.
 
-Asisten tidak menentukan status siaga. Peringatan di halaman tetap dari aturan di `backend/src/status.ts`.
+Asistennya sendiri jalan di browser pengunjung. Server hanya menambahkan kunci lalu meneruskan percakapan. Asisten tidak menentukan status siaga. Peringatan di halaman tetap dari aturan di `backend/src/status.ts`.
 
-### Mencoba dengan kunci sendiri
+### Menyalakan AI bawaan
 
-1. Jalankan `npm run build && npm start`, lalu buka http://localhost:3001 dan pilih **Tanya**.
-2. Di **AI model settings**, pilih penyedia, buat kunci di webnya, lalu tempel di **API key**. Pakai kunci dengan batas biaya kecil.
-3. Pilih **Save and start**. Halamannya dimuat ulang dan panelnya terbuka lagi.
-4. Tulis pertanyaan, misalnya "Catatan banjir di Kedungbanteng?"
+1. Buat kunci di https://aistudio.google.com/apikey. Batasi kuncinya supaya hanya bisa dipakai untuk Gemini API.
+2. Salin contoh pengaturannya: `cp backend/.env.example backend/.env`
+3. Buka `backend/.env` dan isi `AI_KEY`. Jangan commit file ini. Git sudah mengabaikannya.
+4. Nyalakan ulang servernya, baik `npm run dev` maupun `npm start`. File ini hanya dibaca saat server mulai.
 
-**Menghapus kuncinya:** buka **AI model settings**, lalu **Advanced settings (optional)**, pilih **Delete setup**, dan **tutup tab itu**. Sebelum tabnya ditutup, kuncinya masih tersimpan di sana. Di `localhost`, kunci juga disimpan di cookie selama 180 hari kalau tidak dihapus.
+| Variabel | Arti | Kalau kosong |
+|---|---|---|
+| `AI_KEY` | Kunci API Gemini | AI bawaan mati, bagian lain tetap jalan |
+| `AI_URL` | Alamat penyedia, format OpenAI | Gemini |
+| `AI_MODEL` | Model utama | `gemini-3.8-flash` |
+| `AI_MODEL_CADANGAN` | Dipakai berurutan saat model utama sibuk, dipisah koma | Tanpa cadangan. Kalau barisnya tidak ada, dipakai dua model di `.env.example` |
+| `AI_BATAS_HARIAN` | Panggilan ke penyedia per hari (WIB) untuk seluruh server. `0` berarti tidak boleh ada panggilan | `300` |
 
-### Data yang dikirim ke penyedia AI
+Di server hosting, isi variabel yang sama di pengaturan hosting, bukan lewat file. Nilai dari hosting tidak ditimpa `.env`. Kalau `AI_URL` diganti ke penyedia lain, ganti juga nama Google Gemini di `frontend/index.html` supaya penjelasannya tetap benar.
+
+### Batas pemakaian
+
+- 30 panggilan per 10 menit per IP. Satu pertanyaan bisa memakai 2 sampai 4 panggilan.
+- `AI_BATAS_HARIAN` panggilan per hari. Percobaan ulang dan model cadangan ikut dihitung.
+- Satu permintaan paling besar 200 KB, paling lama 60 detik, dan jawabannya paling panjang 8192 token.
+- Hanya menerima permintaan dari halaman floodmark sendiri. Ini menahan web lain, tapi tidak menahan skrip yang memalsukan asalnya.
+
+Hitungannya ada di memori, jadi mulai dari nol lagi setiap server dinyalakan ulang. Karena itu, pasang juga batas di sisi Google. Setelah di-deploy, pastikan server melihat IP pengunjung yang asli, bukan IP proxy hosting. Kalau tidak, semua pengunjung berbagi satu jatah per IP.
+
+### Data yang dikirim ke Google
 
 - Pesan pengunjung dan percakapan di panel itu.
 - Hasil pengecekan yang dipakai untuk menjawab: nama desa, catatan banjir dan sumbernya, status hujan, atau langkah siaga.
 - Petunjuk untuk asistennya. Isinya memang terbuka, ada di `floodmark.network.json`.
 
-Lokasi GPS dan desa yang disimpan pengunjung tidak ikut dikirim, kecuali pengunjung menuliskannya sendiri. Browser mengirimnya langsung ke penyedia yang dipilih, jadi aturan datanya ikut penyedia itu.
+Lokasi GPS, IP, dan desa yang disimpan pengunjung tidak ikut dikirim, kecuali pengunjung menuliskannya sendiri. Server floodmark tidak menyimpan percakapan. Log hanya berisi waktu, model, status, dan lama proses.
+
+Di layanan Gemini gratis, Google boleh memakai percakapan untuk mengembangkan produknya, dan peninjau manusia bisa membacanya. [Ketentuannya](https://ai.google.dev/gemini-api/terms) juga membatasi umur dan wilayah pengunjung, jadi baca dulu sebelum situsnya dibuka untuk umum.
+
+### Mencabut kunci
+
+1. Hapus kuncinya di https://aistudio.google.com/api-keys atau https://console.cloud.google.com/apis/credentials. Ini yang benar-benar mematikan kunci.
+2. Kosongkan `AI_KEY` di `backend/.env` atau di pengaturan hosting, lalu nyalakan ulang servernya.
+
+Kalau kunci pernah bocor, langsung hapus dan buat yang baru.
+
+### Pengunjung yang memakai kunci sendiri
+
+Pengunjung boleh memasukkan kuncinya di **AI model settings**, di bawah obrolan. Pesannya lalu dikirim langsung dari browser ke penyedia pilihannya, tidak lewat server floodmark.
+
+Untuk kembali ke AI bawaan: buka **AI model settings**, lalu **Advanced settings (optional)**, pilih **Delete setup**, dan **tutup tab itu**. Sebelum tabnya ditutup, kuncinya masih dipakai di sana. Khusus di `localhost`, kunci juga disimpan di cookie selama 180 hari kalau tidak dihapus, dan cookie itu ikut terkirim ke server di komputer yang sama.
 
 ### Bertanya dari web lain
 
@@ -103,7 +135,7 @@ Web lain yang memakai [agentic-web](https://github.com/cognizant-ai-labs/agentic
 2. Tulis origin floodmark, misalnya `http://localhost:3001`, di `allowed_peers` pada `agent-manifest.json`.
 3. Cek dari folder agentic-web: `node skills/agentify-website/scripts/check_partner.mjs http://localhost:3001/floodmark`
 
-Pengunjung web itu diminta setuju dulu sebelum floodmark dihubungi, dan biayanya memakai kunci mereka. Web lain hanya mendapat dua aksi baca: `check_village` dan `get_preparedness_guide`. Membuka desa di halaman tidak dibagikan.
+Pengunjung web itu diminta setuju dulu sebelum floodmark dihubungi. AI-nya memakai kunci di web itu, bukan kunci floodmark. Web lain hanya mendapat dua aksi baca: `check_village` dan `get_preparedness_guide`. Membuka desa di halaman tidak dibagikan.
 
 ### Mengubah asistennya
 
@@ -144,8 +176,10 @@ backend/   Express + TypeScript
   src/kejadian.ts  catatan banjir per desa
   src/riwayat.ts   membaca riwayat genangan per titik
   data/            catatan banjir, daftar desa, dan hasil satelit
+  src/ai.ts        meneruskan percakapan ke penyedia AI, beserta batas pemakaiannya
   src/web.ts       menyajikan halaman dan file asisten
-  test/            tes aturan siaga, catatan banjir, dan server
+  .env.example     contoh pengaturan AI bawaan
+  test/            tes aturan siaga, catatan banjir, AI bawaan, dan server
 frontend/  React + TypeScript + MapLibre
   src/layar/       empat layar utama
   src/teks.ts      tulisan di halaman
@@ -166,7 +200,7 @@ gee/       olah citra Sentinel-1
 - Tulis "catatan banjir", bukan "kali banjir".
 - Catatan yang belum diverifikasi jangan masuk ke kalimat peringatan atau notifikasi.
 - Status siaga jangan pernah ditentukan oleh asisten.
-- Kunci API jangan ditulis di file mana pun.
+- Kunci API hanya boleh ada di `backend/.env` atau pengaturan hosting. Jangan pakai awalan `VITE_`, karena isinya ikut masuk ke file browser.
 
 ## Sumber data
 
