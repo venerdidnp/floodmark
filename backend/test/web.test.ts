@@ -35,7 +35,7 @@ test("file lain dan /api tidak terbuka untuk web lain", async () => {
     assert.equal(r.status, 200, nama);
     assert.equal(r.headers.get("access-control-allow-origin"), null, nama);
   }
-  for (const jalur of ["api/evakuasi", "api/lokasi?q=waru", "api/kejadian/35.15.06.2010", "api/tidak-ada"]) assert.equal((await minta(api, jalur)).headers.get("access-control-allow-origin"), null, jalur);
+  for (const jalur of ["api/evakuasi", "api/lokasi?q=waru", "api/kejadian", "api/kejadian/35.15.06.2010", "api/tidak-ada"]) assert.equal((await minta(api, jalur)).headers.get("access-control-allow-origin"), null, jalur);
   assert.equal((await minta(web, ".rahasia")).status, 404);
 });
 test("file agent selalu ditanyakan ulang, dan bridge boleh dibuka lewat iframe", async () => {

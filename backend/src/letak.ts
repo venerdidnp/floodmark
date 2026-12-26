@@ -6,8 +6,8 @@ import { cariKode } from "./lokasi.js";
 export interface Letak { adm4: string; desa: string; lat: number; lon: number }
 export const bacaLetak = (): Letak[] => JSON.parse(readFileSync(berkasData("letak.json"), "utf8"));
 
-// Kotak yang memuat seluruh Kabupaten Sidoarjo. Catatan banjirnya baru dari sini.
-const SIDOARJO = { selatan: -7.62, utara: -7.29, barat: 112.49, timur: 112.9 };
+// Kotak yang memuat seluruh Kabupaten Sidoarjo, dari batasnya di OpenStreetMap. Catatan banjirnya baru dari sini.
+const SIDOARJO = { selatan: -7.58, utara: -7.33, barat: 112.45, timur: 112.89 };
 const rapat = (nama: string) => nama.toLowerCase().replace(/[^a-z]/g, "");
 
 /** Alasan satu letak tidak boleh dipakai, atau null kalau tidak ada yang janggal. */

@@ -4,7 +4,7 @@ import express from "express";
 import { perantaraAi } from "./ai.js";
 import { ambilCuaca, ambilPeringatan } from "./bmkg.js";
 import { berkasData } from "./berkas.js";
-import { kejadianDesa, kejadianKecamatan } from "./kejadian.js";
+import { desaTercatat, kejadianDesa, kejadianKecamatan } from "./kejadian.js";
 import { cariDesa, cariKecamatan, cariKode, desaBernama, kecamatanMirip, type Kecamatan } from "./lokasi.js";
 import { petaGenangan, riwayatDiTitik } from "./riwayat.js";
 import { hitungStatus } from "./status.js";
@@ -26,6 +26,8 @@ app.get("/api/status/:adm4", async (req, res) => {
   res.set("Cache-Control", "no-store").json(hitungStatus(cuaca, peringatan, desa.kecamatan));
 });
 
+/** Semua desa yang punya catatan, untuk titik dan daftar di layar Peta. */
+app.get("/api/kejadian", (_req, res) => { res.json(desaTercatat()); });
 app.get("/api/kejadian/:adm4", (req, res) => {
   const desa = cariKode(req.params.adm4);
   if (!desa) { res.status(404).json({ pesan: "Desa tidak ditemukan." }); return; }

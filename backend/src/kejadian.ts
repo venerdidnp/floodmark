@@ -1,6 +1,7 @@
 // Catatan banjir per desa dari berita dan laporan BPBD. Cara menambahnya ada di README.
 import { readFileSync } from "node:fs";
 import { berkasData } from "./berkas.js";
+import { bacaLetak } from "./letak.js";
 import { cariKode, type Desa, type Kecamatan } from "./lokasi.js";
 
 export interface Catatan {
@@ -8,6 +9,8 @@ export interface Catatan {
   minCm: number | null; maksCm: number | null; kisaranKecamatan: string | null; // null = tidak disebut sumbernya
   sumber: string; url: string; dicek: boolean; catatan: string | null;
 }
+/** Satu desa di peta. Tinggi air dan dicek dari catatan terbarunya. lat dan lon null = letaknya belum diambil. */
+export interface DesaTercatat extends Desa, Pick<Catatan, "minCm" | "maksCm" | "kisaranKecamatan" | "dicek"> { lat: number | null; lon: number | null; jumlah: number; terbaru: string }
 export interface Kejadian { tercakup: boolean; catatan: Catatan[]; sekitar: { adm4: string; desa: string; jumlah: number }[] }
 
 // Baru Sidoarjo yang beritanya dikumpulkan. Di luar itu, kosong berarti belum dicari, bukan tidak ada.
@@ -35,4 +38,14 @@ export function kejadianKecamatan({ kode, desa }: Kecamatan, semua = bacaCatatan
     catatan: desa.map((d) => ({ adm4: d.adm4, desa: d.desa, tanggal: semua.filter((c) => c.adm4 === d.adm4).map((c) => c.tanggal).sort() })).filter((d) => d.tanggal.length)
       .map(({ tanggal, ...d }) => ({ ...d, jumlah: tanggal.length, terbaru: tanggal.at(-1)! })).sort((a, b) => b.jumlah - a.jumlah || a.desa.localeCompare(b.desa)),
   };
+}
+
+/** Semua desa yang punya catatan, urut kecamatan lalu nama desa. */
+export function desaTercatat(semua = bacaCatatan(), letak = bacaLetak()): DesaTercatat[] {
+  return [...new Set(semua.map((c) => c.adm4))].flatMap((adm4) => {
+    const desa = cariKode(adm4), titik = letak.find((l) => l.adm4 === adm4);
+    if (!desa) return []; // kode yang salah tulis sudah ditangkap tes
+    const { catatan } = kejadianDesa(desa, semua), { tanggal, minCm, maksCm, kisaranKecamatan, dicek } = catatan[0]!;
+    return [{ ...desa, lat: titik?.lat ?? null, lon: titik?.lon ?? null, jumlah: catatan.length, terbaru: tanggal, minCm, maksCm, kisaranKecamatan, dicek }];
+  }).sort((a, b) => a.kecamatan.localeCompare(b.kecamatan) || a.desa.localeCompare(b.desa));
 }

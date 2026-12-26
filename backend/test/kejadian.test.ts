@@ -3,7 +3,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
 import { app } from "../src/app.js";
-import { bacaCatatan, kejadianDesa, type Kejadian } from "../src/kejadian.js";
+import { bacaCatatan, desaTercatat, kejadianDesa, type DesaTercatat, type Kejadian } from "../src/kejadian.js";
 import { cariKode } from "../src/lokasi.js";
 
 const server = app.listen(0);
@@ -49,6 +49,24 @@ test("desa Sidoarjo tanpa catatan tetap tercakup", async () => {
 });
 test("desa di luar Sidoarjo tidak tercakup", async () => {
   assert.deepEqual(await kejadian("35.24.21.2001"), { tercakup: false, catatan: [], sekitar: [] });
+});
+test("daftar untuk peta: 41 desa, semuanya punya letak, dan 56 catatan terhitung", async () => {
+  const r = await minta("/api/kejadian"), semua: DesaTercatat[] = await r.json();
+  assert.equal(r.headers.get("access-control-allow-origin"), null);
+  assert.deepEqual([semua.length, new Set(semua.map((d) => d.adm4)).size, semua.reduce((a, d) => a + d.jumlah, 0)], [41, 41, 56]);
+  assert.ok(semua.every((d) => Number.isFinite(d.lat) && Number.isFinite(d.lon)));
+  const perKecamatan = Object.fromEntries([...new Set(semua.map((d) => d.kecamatan))].map((k) => [k, semua.filter((d) => d.kecamatan === k).length]));
+  assert.deepEqual(perKecamatan, { Candi: 10, Krian: 2, Taman: 6, Tanggulangin: 8, Tulangan: 8, Waru: 7 });
+});
+test("isi satu desa di daftar peta dari catatan terbarunya", async () => {
+  const semua: DesaTercatat[] = await (await minta("/api/kejadian")).json(), desa = (adm4: string) => { const { lat, lon, ...d } = semua.find((x) => x.adm4 === adm4)!; return d; };
+  assert.deepEqual(desa("35.15.13.2011"), { adm4: "35.15.13.2011", desa: "Trosobo", kecamatan: "Taman", kotkab: "Kabupaten Sidoarjo", jumlah: 1, terbaru: "2026-12-22", minCm: 10, maksCm: 20, kisaranKecamatan: null, dicek: false });
+  assert.deepEqual([desa("35.15.13.2009").kisaranKecamatan, desa("35.15.13.2009").minCm], ["20–75 cm", null]); // hanya ada kisaran sekecamatan
+  assert.deepEqual([desa("35.15.06.2010").jumlah, desa("35.15.06.2010").terbaru, desa("35.15.06.2010").minCm], [6, "2026-01-22", 20]);
+  assert.equal(desa("35.15.11.2022").dicek, true);
+  // Tidak bergantung pada urutan kejadian.json, dan desa tanpa letak tetap masuk daftar.
+  assert.deepEqual(desaTercatat(bacaCatatan().reverse()), semua);
+  assert.deepEqual(desaTercatat(bacaCatatan(), []).map((d) => [d.adm4, d.lat, d.lon]), semua.map((d) => [d.adm4, null, null]));
 });
 test("adm4 yang tidak dikenal dijawab 404, sama seperti /api/status", async () => {
   for (const ngawur of ["ngawur", "35.15.99.9999", "35.15."]) {
