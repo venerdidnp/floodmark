@@ -42,7 +42,7 @@ test("0 catatan, di luar cakupan, dan gagal dibaca adalah tiga jawaban yang berb
   atur();
   const kosong = await cek("Kedungbanteng");
   assert.deepEqual([kosong.covered, kosong.record_count, kosong.records], [true, 0, undefined]);
-  assert.match(kosong.records_meaning, /does collect records for this regency, and it has none for this village\. This does not mean the village has never flooded\.$/);
+  assert.match(kosong.records_meaning, /does collect records for this regency, and it has none for this village\. This does not mean it has never flooded\.$/);
   assert.equal(kosong.verified, undefined);
   atur({ kejadian: { tercakup: false, catatan: [], sekitar: [] } });
   const luar = await cek("Geger");
@@ -69,8 +69,8 @@ test("hujan: peringatan, hujan lebat, prakiraan 3 hari, dan waktu dicek dalam WI
   const { rain } = await cek("Kedungbanteng");
   assert.match(rain.status, /early warning for heavy weather is active here now/);
   assert.deepEqual(rain.active_warning, { title: "Hujan Lebat dan Petir", from: "2026-12-25 17:40 WIB", until: "2026-12-25 21:00 WIB" });
-  assert.deepEqual(rain.heavy_rain, { date: "2026-12-26", weekday: "Saturday", time: "15.00 WIB", condition: "Hujan Lebat" });
-  assert.deepEqual(rain.forecast.map((h) => h.weekday), ["Friday", "Saturday", "Sunday"]);
+  assert.equal(rain.heavy_rain, "Hujan Lebat, Saturday 2026-12-26 at 15.00 WIB");
+  assert.deepEqual(rain.forecast, ["Friday 2026-12-25: Hujan Ringan", "Saturday 2026-12-26: Berawan", "Sunday 2026-12-27: Cerah"]);
   assert.equal(rain.checked_at, "2026-12-25 08:05 WIB");
   atur({ status: status({ tingkat: "info" }) });
   assert.match((await cek("Kedungbanteng")).rain.status, /^No BMKG warning is active here now, but BMKG forecasts heavy rain/);
@@ -84,14 +84,13 @@ test("catatan: paling banyak 10, dengan sumber yang siap disalin, dan angka seke
   assert.equal(r.records.length, 10);
   assert.match(r.records_meaning, /not a number of floods.*10 newest/);
   assert.deepEqual(r.records.slice(0, 4).map((c) => c.water_height), ["10–40 cm", "About 20 cm", "Up to 30 cm", "From 10 cm"]);
-  assert.deepEqual([r.records[4].water_height, r.records[4].district_range], [undefined, "30–60 cm"]);
+  assert.deepEqual([r.records[4].water_height, r.records[4].district_range], [undefined, "30–60 cm in the whole district, not measured in this village"]);
   assert.deepEqual(r.records[5], { date: "2026-01-26", source: "[Contoh](https://contoh.example/berita)", verified: "Floodmark has not yet compared this record with its source." });
   assert.deepEqual(r.records[0], { date: "2026-01-31", water_height: "10–40 cm", source: "[Contoh](https://contoh.example/berita)", verified: "Floodmark has compared this record with its source.", note: "Isi" });
   assert.equal(r.verified, undefined);
-  assert.deepEqual(r.nearby_villages, [{ village: "Banjarasri", record_count: 6 }]);
+  assert.equal(r.nearby_villages, "Banjarasri 6 (number of records)");
   assert.match(r.page, /^\[Kedungbanteng – floodmark\]\(\S+\/#cek\/35\.15\.06\.2010\)$/);
-  assert.match(r.today.date, /^\d{4}-\d{2}-\d{2}$/);
-  assert.match(r.today.weekday, /day$/);
+  assert.match(r.today, /^\w+day \d{4}-\d{2}-\d{2}$/);
   assert.doesNotMatch(JSON.stringify(r), /satel/i);
 });
 test("kalau semua catatan sama-sama belum dicek, keterangannya cukup sekali, dan tautannya tidak rusak oleh tanda kurung", async () => {
@@ -119,15 +118,15 @@ test("kecamatan: catatan per desa, peringatan, dan tanpa prakiraan hujan sekecam
   assert.deepEqual([r.status, r.district, r.regency, r.covered, r.record_count, r.villages], ["found", "Buduran", "Kabupaten Sidoarjo", true, 4, "Buduran, Entalsewu"]);
   assert.deepEqual(r.villages_with_records[0], { village: "Entalsewu", record_count: 3, newest: "2026-01-22" });
   assert.match(r.records_meaning, /not a number of floods/);
-  assert.match(r.also_village, /Buduran in Buduran.*offer to check that village/);
+  assert.equal(r.also_village, "Buduran in Buduran");
   assert.match(r.warning.status, /early warning is active for this district now/);
   assert.deepEqual([r.warning.title, r.warning.until, r.warning.checked_at], ["Hujan Lebat", "2026-12-25 21:00 WIB", "2026-12-25 08:05 WIB"]);
-  assert.equal(r.rain, undefined); assert.match(r.forecast, /per village/);
+  assert.equal(r.rain, undefined); assert.match(r.forecast, /per village.*call check_village/);
 });
 test("kecamatan: 0 catatan, belum tercakup, dan gagal dibaca adalah tiga jawaban yang berbeda", async () => {
   atur();
   const kosong = await cekKec("Buduran");
-  assert.deepEqual([kosong.record_count, kosong.records_meaning], [0, "Floodmark does collect records for this regency, and it has none for this district. This does not mean the district has never flooded."]);
+  assert.deepEqual([kosong.record_count, kosong.records_meaning], [0, "Floodmark does collect records for this regency, and it has none for this district. This does not mean it has never flooded."]);
   assert.match(kosong.warning.status, /^No BMKG early warning is active for this district now.*does not promise/);
   atur({ kecamatan: jawabKecamatan(kecamatan({ kecamatan: "Turi", tercakup: false })) });
   assert.match((await cekKec("Turi")).records_meaning, /only for Sidoarjo.*unknown/);

@@ -3,7 +3,7 @@ import { AKSI_BACA } from "./agent/data.js";
 
 const BUKA_DESA = {
   name: "open_village_on_page", effect: "write",
-  description: "Show one village on this page's Cek lokasi screen. Call it only when the visitor asks to open or see a village on the page. It does not change the visitor's saved location.",
+  description: "Show one village on this page's Cek lokasi screen, only when the visitor asks to open or see it there.",
   inputSchema: { type: "object", additionalProperties: false, required: ["adm4"], properties: { adm4: { type: "string", minLength: 13, maxLength: 13, description: "The village's adm4 from website_check_village." } } },
   async execute({ adm4 }) {
     // Objek ini dipasang App.tsx. bukaDesa memakai fungsi yang sama dengan tombol di halaman.
