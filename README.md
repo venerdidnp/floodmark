@@ -35,7 +35,8 @@ Tambahkan `?simulasi=` di alamat: `normal`, `info`, `waspada`, `bahaya`, atau `t
 | Daftar desa dan kelurahan | Asli |
 | Peta dasar | Asli, OpenStreetMap lewat OpenFreeMap |
 | **Catatan banjir** | Asli, disalin dari berita dan laporan BPBD. Baru untuk Sidoarjo, dan **sebagian besar belum diverifikasi** |
-| **Riwayat genangan dari satelit** | **Data contoh** di sebagian Lamongan. Di tempat lain tertulis "belum diolah", sampai kamu mengolah citranya |
+| Titik di peta | Asli. Letak 41 desa yang punya catatan, dari BMKG |
+| **Riwayat genangan dari satelit** | **Belum tersedia**, sampai kamu mengolah citranya. Data contohnya hanya tampil kalau server dijalankan dengan `DATA_CONTOH=1` |
 | **Titik evakuasi** | **Kosong**, menunggu data resmi BPBD atau desa |
 | **Status "bahaya"** | **Hanya simulasi**, karena belum ada laporan langsung dari lapangan. Catatan banjir tidak dipakai untuk status |
 
@@ -52,6 +53,20 @@ Desa tanpa catatan bukan berarti tidak pernah banjir. Bisa jadi beritanya belum 
 
 Catatan banjir tidak dipakai untuk status siaga atau notifikasi. Itu hanya dari data BMKG.
 
+### Di peta
+
+Satu titik berarti satu desa yang punya catatan. Titiknya diambil dari BMKG dan hanya menunjukkan letak desanya, bukan batas daerah yang tergenang.
+
+| Bentuk | Arti |
+|---|---|
+| Bulat ungu | Catatan terbarunya dalam 30 hari terakhir |
+| Belah ketupat abu-abu, tengahnya kosong | Catatan terbarunya lebih lama |
+| Lingkaran berisi angka | Beberapa desa yang berdekatan. Angkanya jumlah **desa**, bukan jumlah banjir. Ungu kalau ada desa yang tercatat dalam 30 hari terakhir |
+
+Tiga puluh hari dihitung dari hari ini (WIB), jadi titiknya berganti sendiri. Peta ini berisi catatan dari berita dan BPBD, **bukan kondisi saat ini**. Daerah tanpa titik bukan berarti tidak pernah banjir.
+
+Isi yang sama ada di daftar per kecamatan di bawah kartu, untuk yang tidak bisa memakai petanya. Datanya dari `GET /api/kejadian`.
+
 ### Menambah catatan
 
 1. Buka `backend/data/kejadian.json`, salin satu baris, lalu ganti isinya. Kalau satu berita menyebut lima desa, tulis lima baris.
@@ -67,8 +82,15 @@ Catatan banjir tidak dipakai untuk status siaga atau notifikasi. Itu hanya dari 
    | `dicek` | `false` dulu. Ganti jadi `true` setelah kamu mencocokkannya dengan sumbernya. |
    | `catatan` | Keterangan singkat, atau `null`. |
 
-3. Ubah angka 56 di `backend/test/kejadian.test.ts` ke jumlah yang baru, lalu jalankan `npm test`. Tes ini menangkap kode desa yang tidak ada dan tanggal yang salah tulis. Kalau tes lain gagal karena datanya memang bertambah, misalnya untuk desa di Tanggulangin, sesuaikan juga tesnya.
-4. Muat ulang webnya. Servernya tidak perlu dinyalakan ulang.
+3. Kalau desanya baru pertama kali punya catatan, ambil letaknya supaya muncul di peta:
+
+   ```bash
+   npm --prefix backend run letak
+   ```
+
+   Skrip ini hanya bertanya ke BMKG untuk desa yang belum ada di `backend/data/letak.json`, dengan jeda 3 detik. Yang tidak ketemu atau letaknya janggal dilaporkan dan tidak disimpan. Jangan diisi dengan kira-kira. Selama letaknya belum ada, desanya tetap muncul di daftar, tapi tidak di peta. Untuk mengambil ulang semuanya: `npm --prefix backend run letak -- --semua`
+4. Ubah jumlah catatan (56) dan jumlah desa (41) di `backend/test/kejadian.test.ts` ke angka yang baru, lalu jalankan `npm test`. Tes ini menangkap kode desa yang tidak ada, tanggal yang salah tulis, dan desa yang belum punya letak. Kalau tes lain gagal karena datanya memang bertambah, misalnya untuk desa di Tanggulangin, sesuaikan juga tesnya.
+5. Muat ulang webnya. Servernya tidak perlu dinyalakan ulang.
 
 ## Tanya floodmark
 
@@ -204,15 +226,25 @@ npm test
 
 Tambahkan `--check` di akhir perintah build untuk memeriksa tanpa menulis file. Peringatan `No "cruse" block` memang disengaja, supaya tiap panggilan lebih hemat token.
 
-## Mengganti data contoh dengan data satelit
+## Data satelit
 
 Satelit hanya pelengkap. Di tes Januari 2026, genangan di permukiman Tanggulangin hampir tidak terlihat radar. Jadi kalau satelit tidak mendeteksi apa-apa, belum tentu tempat itu tidak pernah banjir. Di webnya, riwayat satelit selalu ada di bawah catatan banjir.
+
+Sekarang belum ada data asli, jadi webnya menulis "Data satelit belum tersedia". Untuk melihat tampilannya saat pengembangan, jalankan dengan data contoh di sebagian Lamongan:
+
+```bash
+DATA_CONTOH=1 npm run dev
+```
+
+Data contoh itu bukan banjir sungguhan dan selalu diberi label. Jangan dipakai di web yang dibuka orang.
+
+### Memasang data asli
 
 1. Buka https://code.earthengine.google.com dan tempel isi `gee/riwayat_genangan.js`. Kotak `AREA` masih di sekitar Bengawan Jero, Lamongan, jadi ganti dulu kalau daerahmu lain.
 2. Isi `CEK_AWAL` dan `CEK_AKHIR` dengan tanggal banjir yang kamu tahu, klik **Run**.
 3. Bandingkan lapisan merah dengan berita atau laporan BPBD. Kalau meleset, ubah `BATAS_AIR` dan `BATAS_TURUN`.
 4. Buka tab **Tasks**, jalankan ekspor `riwayat`, lalu unduh dari Google Drive.
-5. Simpan sebagai `backend/data/riwayat.tif` dan jalankan ulang. Label "Data contoh" hilang sendiri.
+5. Simpan sebagai `backend/data/riwayat.tif` dan jalankan ulang. Begitu file ini ada, webnya memakai data asli dan data contoh tidak pernah dipakai lagi, walaupun `DATA_CONTOH=1`.
 
 ## Menambah titik evakuasi
 
@@ -228,15 +260,18 @@ Isi `backend/data/evakuasi.json`, hanya dari sumber resmi:
 backend/   Express + TypeScript
   src/bmkg.ts      membaca data BMKG
   src/status.ts    menentukan tingkat siaga
-  src/kejadian.ts  catatan banjir per desa dan kecamatan
+  src/kejadian.ts  catatan banjir per desa dan kecamatan, dan daftar desa untuk peta
+  src/letak.ts     letak desa yang punya catatan, beserta pemeriksaannya
   src/riwayat.ts   membaca riwayat genangan per titik
-  data/            catatan banjir, daftar desa, dan hasil satelit
+  skrip/letak.ts   mengambil letak desa dari BMKG, dijalankan sendiri saat ada desa baru
+  data/            catatan banjir, daftar desa, letak desa, dan hasil satelit
   src/ai.ts        meneruskan percakapan ke penyedia AI, beserta batas pemakaiannya
   src/web.ts       menyajikan halaman dan file asisten
   .env.example     contoh pengaturan AI bawaan
   test/            tes aturan siaga, catatan banjir, AI bawaan, dan server
 frontend/  React + TypeScript + MapLibre
   src/layar/       empat layar utama
+  src/komponen/    bagian yang dipakai beberapa layar, termasuk peta
   src/teks.ts      tulisan di halaman
   src/tanya.ts     buka dan tutup panel Tanya
   public/agent/    data untuk asisten, pengenal pesan bahaya, dan isi panduan yang juga dipakai layar Panduan
@@ -250,7 +285,8 @@ gee/       olah citra Sentinel-1
 
 - Kalau data BMKG gagal dibaca, statusnya **"Belum diketahui"**, bukan "Normal".
 - Jangan pernah menulis "aman" atau "bebas banjir". Tidak terdeteksi bukan berarti tidak pernah.
-- Data contoh selalu diberi label.
+- Data contoh hanya tampil dengan `DATA_CONTOH=1`, dan selalu diberi label.
+- Titik di peta adalah catatan lama atau baru, bukan pantauan langsung. Jangan pakai kata atau warna yang terbaca seperti sedang banjir.
 - Tinggi air dan desa jangan ditebak. Titik di peta yang tidak punya desa dibiarkan tanpa desa.
 - Tulis "catatan banjir", bukan "kali banjir".
 - Catatan yang belum diverifikasi jangan masuk ke kalimat peringatan atau notifikasi.
