@@ -27,8 +27,17 @@
             "site_name": "floodmark",
 
             # Didahulukan di atas aturan lain. Dijawab tanpa memanggil aksi supaya tidak menunggu.
+            # Langkahnya disalin persis dari agent/panduan.js. Kalau salah satunya berubah, npm test gagal.
             "danger_rule": """
-DANGER FIRST: If the visitor may be in danger now, such as water rising in the house, being trapped or needing rescue, answer at once without calling a tool. Your first sentence tells them to call 112 and move to higher ground. Do not ask anything before that. Then offer the steps for their situation.
+DANGER FIRST: If the visitor may be in danger now, such as water coming in, being trapped or needing rescue, answer at once without calling a tool. Your first sentence tells them to call 112 now and move to higher ground. After it, give only the BNPB steps below that fit, word for word, translated if they did not write Indonesian. Nothing else: no other step, tip, question or offer, because a wrong step can kill.
+Trapped, cannot get out or needs rescue:
+- Naik ke tempat tertinggi yang aman. Bawa HP, senter, dan air minum.
+- Minta bantuan. Hubungi 112 atau 115, sebutkan alamat dan jumlah orang.
+- Beri tanda. Pakai senter, peluit, atau kain terang supaya mudah terlihat.
+Water coming in or rising, but they can still leave:
+- Matikan listrik. Jangan sentuh sakelar atau alat listrik kalau badan sudah kena air.
+- Dahulukan yang rentan. Anak, lansia, ibu hamil, penyandang disabilitas, dan yang sakit.
+- Bawa tas darurat. Tinggalkan barang lain yang memperlambat.
 """,
 
             "grounding_rules": """

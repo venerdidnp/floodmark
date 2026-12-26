@@ -1,4 +1,6 @@
 // Memasang asisten di panel Tanya yang ada di index.html. Buka dan tutup panelnya diurus src/tanya.ts.
+import { isiKartu, kenaliBahaya } from "./agent/bahaya.js";
+
 const SAPAAN = "Aku bisa mengecek catatan banjir dan peringatan hujan di satu desa atau kecamatan, atau memberi langkah siaga banjir. Tulis nama tempatnya.\n\nI can check flood records and rain warnings for one village or district, or give flood preparedness steps. Type the place name.";
 
 const LAMBAT = "AI-nya sedang lambat, masih ditunggu. / The AI is slow, still waiting.";
@@ -26,17 +28,39 @@ function awasiLambat(batas = 15_000) {
     if (bilah.dataset.turnActive === "true") jam = setTimeout(() => { info.textContent = LAMBAT; document.getElementById("ns-msgs").scrollTop += info.offsetHeight; }, batas);
   }).observe(bilah, { attributes: true, attributeFilter: ["data-turn-active"] });
 }
+/** Kartu darurat di atas kolom tulis. Muncul saat pesan dikirim, jadi tidak menunggu AI dan tetap ada kalau AI-nya mati. Pesannya tetap diteruskan. */
+function awasiBahaya(EnterKey) {
+  const bilah = document.querySelector("#agent-app .ns-inputbar"), kolom = document.getElementById("ns-input"), wadah = document.createElement("div");
+  const buat = (nama, isi, ...anak) => { const e = Object.assign(document.createElement(nama), isi); e.append(...anak); return e; };
+  wadah.id = "kartu-bahaya"; wadah.setAttribute("role", "alert"); bilah.before(wadah); // sudah ada sejak awal, supaya pembaca layar membacakan isinya begitu masuk
+  const periksa = () => {
+    const bahaya = kenaliBahaya(kolom.value);
+    if (!bahaya) return;
+    const k = isiKartu(bahaya), tutup = buat("button", { type: "button", textContent: "✕", ariaLabel: k.tutup });
+    tutup.addEventListener("click", () => { wadah.replaceChildren(); kolom.focus(); });
+    wadah.replaceChildren(buat("section", { lang: k.bahasa },
+      buat("header", {}, buat("h3", { textContent: k.judul }), tutup),
+      buat("p", { className: "telepon" }, ...k.telepon.map(([nomor, textContent]) => buat("a", { className: "tombol darurat", href: `tel:${nomor}`, textContent }))),
+      buat("h4", { textContent: k.bagian }),
+      buat("ol", {}, ...k.langkah.map(([judul, isi]) => buat("li", {}, buat("b", { textContent: `${judul}.` }), ` ${isi}`))),
+      buat("p", {}, buat("a", { href: k.url, target: "_blank", rel: "noopener", textContent: k.sumber }))));
+  };
+  // Lebih dulu dari runtime, yang mengosongkan kolomnya begitu pesan terkirim.
+  bilah.addEventListener("keydown", (e) => { if (e.target === kolom && EnterKey.sendsMessage(e)) periksa(); }, true);
+  bilah.addEventListener("click", (e) => { if (e.target.closest("#ns-send")) periksa(); }, true);
+}
 
 export async function pasang() {
   const tulis = (teks) => { document.getElementById("assistant-status").textContent = teks; };
   try {
     // Dimuat di sini, supaya runtime yang hilang atau rusak tidak ikut merusak halaman.
-    const [{ boot }, { randomUuid }, byok, { InUseLine }, { API_KEY_PROVIDERS }] = await Promise.all([
-      import("./runtime/index.js"), import("./runtime/web-crypto.js"), import("./runtime/byok.js"), import("./runtime/in-use-line.js"), import("./runtime/ui.js")]);
+    const [{ boot }, { randomUuid }, byok, { InUseLine }, { API_KEY_PROVIDERS }, { EnterKey }] = await Promise.all([
+      import("./runtime/index.js"), import("./runtime/web-crypto.js"), import("./runtime/byok.js"), import("./runtime/in-use-line.js"), import("./runtime/ui.js"), import("./runtime/enter-key.js")]);
     // Browser tidak menyediakan ini di http biasa, misalnya saat HP membuka alamat Network. Tanpa ini runtime gagal menjalankan aksi.
     if (!crypto.randomUUID) crypto.randomUUID = () => randomUuid({ getRandomValues: (b) => crypto.getRandomValues(b) });
     const { engine } = await boot("#agent-app", { originUrl: new URL("./", import.meta.url).href, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", import.meta.url).href });
     document.getElementById("ns-input").setAttribute("aria-label", "Pertanyaanmu / Your question");
+    awasiBahaya(EnterKey);
     const bawaan = engine.publisherFundedLLM; // false kalau pengunjung memakai kuncinya sendiri
     for (const p of document.querySelectorAll("#assistant [data-ai]")) p.hidden = (p.dataset.ai === "bawaan") !== bawaan;
     const [aktif, active] = namaAi(engine, (alamat) => InUseLine.providerLabel(alamat, API_KEY_PROVIDERS)), baris = document.getElementById("ai-aktif"), tombol = document.getElementById("ai-bawaan");

@@ -121,6 +121,11 @@ dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); 
 .tanya-awal { height: max(100cqh, 400px); display: flex; flex-direction: column; gap: 8px; } .tanya-info { font-size: 13px; line-height: 17px; } .tanya-info p:not([hidden]) { display: inline; } .tanya [lang="en"] { color: var(--redup); }
 #assistant-status { font-weight: 600; } #assistant-status:empty { display: none; }
 #ai-lambat { margin: 0; padding: 8px 12px; border-top: 1px solid var(--garis); font-size: 13px; line-height: 17px; font-weight: 600; } #ai-lambat:empty { display: none; }
+/* Kartu darurat. Di layar pendek, keterangan di atas obrolan disembunyikan selama kartunya terbuka, supaya kartu dan kolom tulis sama-sama terlihat. */
+#kartu-bahaya > section { max-height: calc(100cqh - 175px); overflow: auto; padding: 2px 12px 6px; border-top: 3px solid var(--bahaya); font-size: 14px; line-height: 18px; } #kartu-bahaya > [lang] { color: var(--tinta); }
+#kartu-bahaya header { display: flex; align-items: center; justify-content: space-between; gap: 8px; } #kartu-bahaya h3 { margin: 0; font-size: 16px; line-height: 21px; font-weight: 700; } #kartu-bahaya header button { flex: none; width: 44px; margin-right: -8px; padding: 0; border: 0; background: none; font-size: 18px; color: inherit; }
+#kartu-bahaya .telepon { display: flex; gap: 8px; margin: 0 0 6px; } #kartu-bahaya .tombol { flex: 1; min-height: 44px; padding: 4px 8px; font-size: 14px; line-height: 18px; text-align: center; } #kartu-bahaya h4 { margin: 0; font-size: 14px; font-weight: 700; } #kartu-bahaya ol { list-style: decimal; margin: 1px 0 4px; padding-left: 20px; display: grid; gap: 3px; } #kartu-bahaya p { margin: 0; font-size: 13px; }
+@container (max-height: 800px) { .tanya-awal:has(#kartu-bahaya > section) :is(.tanya-info, #ai-aktif, .ns-action-status) { display: none; } }
 #ai-aktif { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; font-size: 13px; line-height: 17px; } #ai-aktif[hidden], #ai-bawaan[hidden] { display: none; }
 #ai-bawaan { flex: none; padding: 0 12px; border: 1px solid var(--utama); border-radius: 10px; font-weight: 600; color: var(--utama); background: none; }
 /* Kalau tingginya cukup, judul pengaturan AI mengintip di bawah obrolan. */
