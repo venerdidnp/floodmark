@@ -10,7 +10,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "tsx --test test/*.test.ts",
-    "cek": "tsc --noEmit"
+    "cek": "tsc --noEmit",
+    "letak": "tsx skrip/letak.ts"
   },
   "dependencies": {
     "express": "^5.3.0",
