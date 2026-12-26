@@ -1,7 +1,7 @@
 import { PANDUAN as isiPanduan } from "../public/agent/panduan.js";
 import type { Catatan, Riwayat, Status, Tingkat } from "./api";
 import type { NamaIkon } from "./komponen/Ikon";
-import { jamWib, sebutHari, tanggalLengkap } from "./waktu";
+import { jamWib, sebutHari } from "./waktu";
 export { NOMOR, SUMBER } from "../public/agent/panduan.js";
 
 const besar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -36,12 +36,7 @@ export function tinggiAir({ minCm, maksCm, kisaranKecamatan }: Pick<Catatan, "mi
   return kisaranKecamatan ? `Sekecamatan ${kisaranKecamatan}, tidak dirinci per desa` : "Tinggi air tidak disebut";
 }
 
-/** Satu banjir bisa diberitakan beberapa kali, jadi yang dihitung catatannya, bukan banjirnya. */
-export function ringkasCatatan(catatan: Catatan[]): string {
-  const dicek = catatan.filter((c) => c.dicek).length;
-  const label = dicek === 0 ? "Belum diverifikasi" : dicek === catatan.length ? "Sudah dicek" : `${dicek} sudah dicek, sisanya belum diverifikasi`;
-  return `${catatan.length} catatan banjir, terbaru ${tanggalLengkap(catatan[0]!.tanggal)}. ${label}.`;
-}
+export const labelDicek = (dicek: boolean) => (dicek ? "Sudah dicek" : "Belum diverifikasi");
 
 export interface Langkah { ikon: NamaIkon; judul: string; isi: string }
 

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ambilStatus, cariDesa, type Desa, type Titik } from "./api";
-import { letakDesa, simulasi, useDesa, useKejadian, useLayarLebar, useRiwayat, useStatus } from "./data";
+import { letakDesa, simulasi, titikDesa, useDesa, useDesaTercatat, useKejadian, useLayarLebar, useRiwayat, useStatus } from "./data";
 import { Bagian, RiwayatSatelit } from "./komponen/Bagian";
 import { CariDesa } from "./komponen/CariDesa";
 import { CatatanBanjir } from "./komponen/CatatanBanjir";
+import { Keterangan } from "./komponen/DesaTercatat";
 import { Dialog, DialogBantuan } from "./komponen/Dialog";
 import { Ikon, type NamaIkon } from "./komponen/Ikon";
 import { Legenda } from "./komponen/Legenda";
@@ -28,7 +29,7 @@ declare global {
 
 export function App() {
   const [layar, setLayar] = useState(dariAlamat);
-  const [desa, simpanDesa] = useDesa();
+  const [desa, simpanDesa, dipilihSendiri] = useDesa();
   const [titik, setTitik] = useState<Titik | null>(null);
   const [dipilih, setDipilih] = useState<Desa | null>(null); // desa yang dibuka di Cek lokasi, bukan lokasi tersimpan
   const [pilihGagal, setPilihGagal] = useState(false);
@@ -41,6 +42,7 @@ export function App() {
   const rumah: Titik | null = letak && { nama: desa.desa, lat: letak.lat, lon: letak.lon, desa };
   const { kejadian, gagal: kejadianGagal } = useKejadian(desa.adm4);
   const { riwayat, gagal: gagalMuat } = useRiwayat(rumah);
+  const tercatat = useDesaTercatat(layar === "peta" || (lebar && layar === "beranda"));
   const letakGagal = !rumah && (gagal || !!status);
   const riwayatGagal = gagalMuat || letakGagal;
   const tingkat = status?.tingkat ?? "tidak-diketahui";
@@ -96,11 +98,12 @@ export function App() {
                   <CatatanBanjir adaDesa kejadian={kejadian} gagal={kejadianGagal} />
                   <Bagian judul="Riwayat genangan dari satelit"><RiwayatSatelit riwayat={riwayat} gagal={riwayatGagal} />{riwayat?.tersedia && <Legenda />}</Bagian>
                 </aside>
-                <Peta key={desa.adm4 + !!rumah} titik={rumah} tepiKanan={352} />
+                <Peta key={desa.adm4 + !!rumah} titik={rumah} tepi={{ right: 352 }} daftar={tercatat.daftar} onDesa={(d) => { pindahTitik(titikDesa(d)); buka("peta"); }} />
+                <div className="peta-keterangan"><Keterangan {...tercatat} /></div>
               </div>
             </div>
           : <>{bilah}{beranda}</>)}
-        {layar === "peta" && <LayarPeta titik={titik ?? rumah} onPilih={pindahTitik} onRinci={() => { pindahTitik(titik ?? rumah); buka("cek"); }} />}
+        {layar === "peta" && <LayarPeta titik={titik ?? (dipilihSendiri ? rumah : null)} tercatat={tercatat} lebar={lebar} onPilih={pindahTitik} onRinci={() => { pindahTitik(titik ?? rumah); buka("cek"); }} />}
         {layar === "cek" && <CekLokasi key={desa.adm4} titik={titik ?? rumah} desa={desa} dipilih={dipilih} letakGagal={dipilih ? pilihGagal : letakGagal} onPilih={pilihDesa} onSimpan={gantiDesa} />}
         {layar === "panduan" && <Panduan />}
       </main>

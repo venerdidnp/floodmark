@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ambilKejadian, ambilRiwayat, ambilStatus, type Desa, type Kejadian, type Riwayat, type Status, type Tingkat } from "./api";
+import { ambilDesaTercatat, ambilKejadian, ambilRiwayat, ambilStatus, type Desa, type DesaTercatat, type Kejadian, type Riwayat, type Status, type Tingkat, type Titik } from "./api";
 import { isiPanel } from "./teks";
 
 const AWAL: Desa = { adm4: "35.15.06.2010", desa: "Kedungbanteng", kecamatan: "Tanggulangin", kotkab: "Kabupaten Sidoarjo" };
@@ -8,11 +8,12 @@ export function useDesa() {
   const [desa, setDesa] = useState<Desa>(() => {
     try { return JSON.parse(localStorage.getItem("desa") ?? "null") ?? AWAL; } catch { return AWAL; }
   });
+  const [dipilihSendiri, setDipilihSendiri] = useState(() => { try { return !!localStorage.getItem("desa"); } catch { return false; } });
   const simpan = useCallback((d: Desa) => {
-    setDesa(d);
+    setDesa(d); setDipilihSendiri(true);
     try { localStorage.setItem("desa", JSON.stringify(d)); } catch { /* mode privat: cukup di memori */ }
   }, []);
-  return [desa, simpan] as const;
+  return [desa, simpan, dipilihSendiri] as const;
 }
 
 /** ?simulasi=bahaya menampilkan keadaan yang jarang terjadi, untuk uji tampilan. */
@@ -109,6 +110,22 @@ export function useKejadian(adm4: string | null) {
   const cocok = !!adm4 && hasil?.adm4 === adm4;
   return { kejadian: cocok ? hasil!.kejadian : null, gagal: cocok && hasil!.gagal };
 }
+
+/** Desa yang punya catatan, untuk titik dan daftar di peta. Diambil saat peta pertama kali terlihat. */
+export function useDesaTercatat(perlu: boolean) {
+  const [daftar, setDaftar] = useState<DesaTercatat[] | null>(null);
+  const [gagal, setGagal] = useState(false);
+  const muat = useCallback(() => { ambilDesaTercatat().then((d) => { setDaftar(d); setGagal(false); }, () => setGagal(true)); }, []);
+  useEffect(() => {
+    if (!perlu || daftar) return;
+    muat(); addEventListener("online", muat);
+    return () => removeEventListener("online", muat);
+  }, [perlu, !daftar]);
+  return { daftar, gagal: gagal && !daftar, muat };
+}
+export type DaftarPeta = ReturnType<typeof useDesaTercatat>;
+export const titikDesa = ({ adm4, desa, kecamatan, kotkab, lat, lon }: DesaTercatat): Titik | null =>
+  lat == null || lon == null ? null : { nama: desa, lat, lon, desa: { adm4, desa, kecamatan, kotkab } };
 
 export function useLayarLebar() {
   const [lebar, setLebar] = useState(() => matchMedia("(min-width: 960px)").matches);

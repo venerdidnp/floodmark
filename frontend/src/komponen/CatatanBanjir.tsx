@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { Kejadian } from "../api";
-import { ringkasCatatan, tinggiAir } from "../teks";
+import type { Catatan, Kejadian } from "../api";
+import { labelDicek, tinggiAir } from "../teks";
 import { tanggalLengkap } from "../waktu";
 import { Bagian } from "./Bagian";
 import { Ikon } from "./Ikon";
@@ -18,7 +18,20 @@ function pengganti({ adaDesa, kejadian, gagal }: Props): string | null {
   return kejadian.tercakup ? "Belum ada catatan di sini. Bukan berarti tidak pernah banjir." : "Catatan berita baru dikumpulkan untuk Sidoarjo.";
 }
 
-export const RingkasanCatatan = (p: Props) => <p className="redup">{pengganti(p) ?? ringkasCatatan(p.kejadian!.catatan)}</p>;
+const IsiCatatan = ({ c, awalan = "" }: { c: Catatan; awalan?: string }) => <>
+  <div><time dateTime={c.tanggal}>{awalan}{tanggalLengkap(c.tanggal)}</time><span className={`lencana ${c.dicek ? "dicek" : ""}`}>{labelDicek(c.dicek)}</span></div>
+  <strong>{tinggiAir(c)}</strong>
+  {c.catatan && <p>{c.catatan}</p>}
+  <p>Sumber: <a href={c.url} target="_blank" rel="noopener noreferrer">{c.sumber}</a></p>
+</>;
+
+/** Catatan terbaru satu desa, untuk kartu di layar Peta. */
+export function CatatanTerbaru(p: Props) {
+  const kosong = pengganti(p), catatan = p.kejadian?.catatan ?? [];
+  if (kosong) return <p className="redup">{kosong}</p>;
+  // Satu banjir bisa diberitakan beberapa kali, jadi yang dihitung catatannya, bukan banjirnya.
+  return <div className="catatan-isi"><IsiCatatan c={catatan[0]!} awalan="Tercatat " />{catatan.length > 1 && <p>Ini yang terbaru dari {catatan.length} catatan banjir.</p>}</div>;
+}
 
 export function CatatanBanjir({ onDesa, onPeta, ...p }: Props & { onDesa?: (adm4: string, nama: string) => void; onPeta?: () => void }) {
   const daftar = useRef<HTMLUListElement>(null);
@@ -38,12 +51,7 @@ export function CatatanBanjir({ onDesa, onPeta, ...p }: Props & { onDesa?: (adm4
           <h3>{catatan.length} catatan banjir</h3>
           <ul className="catatan" ref={daftar}>
             {(semua ? catatan : catatan.slice(0, AWAL)).map((c) => (
-              <li key={c.tanggal + c.url} tabIndex={-1}>
-                <div><time dateTime={c.tanggal}>{tanggalLengkap(c.tanggal)}</time><span className={`lencana ${c.dicek ? "dicek" : ""}`}>{c.dicek ? "Sudah dicek" : "Belum diverifikasi"}</span></div>
-                <strong>{tinggiAir(c)}</strong>
-                {c.catatan && <p>{c.catatan}</p>}
-                <p>Sumber: <a href={c.url} target="_blank" rel="noopener noreferrer">{c.sumber}</a></p>
-              </li>
+              <li key={c.tanggal + c.url} className="catatan-isi" tabIndex={-1}><IsiCatatan c={c} /></li>
             ))}
           </ul>
           {catatan.length > AWAL && <button className="tombol sekunder" onClick={ubah}>{semua ? "Tampilkan 3 terbaru" : "Lihat semua"}</button>}

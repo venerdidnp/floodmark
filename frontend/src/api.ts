@@ -20,6 +20,8 @@ export interface Catatan {
   sumber: string; url: string; dicek: boolean; catatan: string | null;
 }
 export interface Kejadian { tercakup: boolean; catatan: Catatan[]; sekitar: { adm4: string; desa: string; jumlah: number }[] }
+/** Satu desa di peta. Tinggi air dan `dicek` dari catatan terbarunya. */
+export interface DesaTercatat extends Desa, Pick<Catatan, "minCm" | "maksCm" | "kisaranKecamatan" | "dicek"> { lat: number | null; lon: number | null; jumlah: number; terbaru: string }
 export interface TitikEvakuasi { nama: string; lat: number; lon: number; sumber: string; telepon?: string }
 export type Genangan = { tersedia: false } | { tersedia: true; kotak: [number, number, number, number]; contoh: boolean; gambar: string };
 
@@ -31,6 +33,7 @@ async function ambil<T>(url: string, batal?: AbortSignal): Promise<T> {
 export const cariDesa = (q: string, s?: AbortSignal) => ambil<Desa[]>(`/api/lokasi?q=${encodeURIComponent(q)}`, s);
 export const ambilStatus = (adm4: string, s?: AbortSignal) => ambil<Status>(`/api/status/${adm4}`, s);
 export const ambilKejadian = (adm4: string, s?: AbortSignal) => ambil<Kejadian>(`/api/kejadian/${adm4}`, s);
+export const ambilDesaTercatat = () => ambil<DesaTercatat[]>("/api/kejadian");
 export const ambilRiwayat = (lat: number, lon: number, s?: AbortSignal) => ambil<Riwayat>(`/api/riwayat?lat=${lat}&lon=${lon}`, s);
 export const ambilGenangan = () => ambil<Genangan>("/api/genangan");
 export const ambilEvakuasi = () => ambil<TitikEvakuasi[]>("/api/evakuasi");

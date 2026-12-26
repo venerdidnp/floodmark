@@ -1,6 +1,7 @@
 :root {
   --latar: #eef3f4; --permukaan: #fff; --tinta: #0f2a33; --redup: #4a626b; --garis: #d0dce0;
   --utama: #0b5563; --utama-lembut: #dcebee;
+  --tercatat: #5e3c99; /* titik catatan banjir. Bukan warna status, dan bukan biru air */
   --jarang: #b5d7f0; --kadang: #62a8dd; --sering: #1b6bb0;
   --info: #ffd54a; --waspada: #ff9f2e; --bahaya: #b3201b;
   --bayang: 0 2px 10px rgb(15 42 51 / .18);
@@ -57,9 +58,9 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .grafik i[data-isi="sering"] { background: var(--sering); } .grafik i[data-isi="kosong"] { background: var(--garis); border-radius: 0; } .grafik span { color: var(--redup); }
 
 /* Catatan banjir */
-.catatan li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--garis); font-size: 14px; line-height: 20px; color: var(--redup); } .catatan li:last-child { padding-bottom: 0; }
-.catatan li > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; } .catatan strong { font-size: 16px; line-height: 24px; color: var(--tinta); }
-.catatan a { display: inline-block; padding: 2px 0; } .lencana.dicek { background: var(--utama-lembut); color: var(--utama); }
+.catatan-isi { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--garis); font-size: 14px; line-height: 20px; color: var(--redup); } .catatan li:last-child, div.catatan-isi { padding-bottom: 0; }
+.catatan-isi > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; } .catatan-isi strong { font-size: 16px; line-height: 24px; color: var(--tinta); }
+.catatan-isi a { display: inline-block; padding: 2px 0; } .lencana.dicek { background: var(--utama-lembut); color: var(--utama); }
 .sekitar { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--garis); } .sekitar h3 { font-size: 16px; line-height: 24px; font-weight: 600; }
 .sekitar ul { display: flex; flex-wrap: wrap; gap: 8px 14px; } .sekitar li { font-size: 14px; line-height: 20px; color: var(--redup); }
 .sekitar button { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--utama-lembut); color: var(--utama); font-weight: 600; }
@@ -86,15 +87,23 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .peta-pesan { position: absolute; inset: auto 16px 50%; margin: auto; width: fit-content; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 10px; background: var(--permukaan); box-shadow: var(--bayang); }
 .penanda { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 20px; background: var(--permukaan); box-shadow: var(--bayang); font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; pointer-events: none; }
 .penanda i { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, #fff 0 5px, var(--tinta) 5.500px); } .penanda.evakuasi i { background: radial-gradient(circle, #fff 0 5px, var(--utama) 5.500px); }
-.layar-peta { flex: 1; position: relative; display: flex; flex-direction: column; min-height: 0; } .layar-peta > .peta { flex: 1; min-height: 300px; height: auto; }
+.layar-peta { flex: 1; position: relative; display: flex; flex-direction: column; min-height: 0; } .layar-peta > .peta { flex: 1; min-height: max(300px, calc(100dvh - 330px)); height: auto; }
 .peta-atas { position: absolute; inset: 16px 16px auto; z-index: 3; display: flex; gap: 8px; } .peta-atas .cari { flex: 1; } .peta-atas .cari-kotak, .apung { box-shadow: var(--bayang); }
 .ikon-tombol.apung { width: 50px; height: 50px; background: var(--permukaan); border-radius: 12px; }
 .peta-contoh { position: absolute; left: 16px; bottom: 36px; z-index: 2; box-shadow: var(--bayang); }
 .lembar { position: relative; z-index: 2; margin-top: -20px; background: var(--permukaan); border-radius: 20px 20px 0 0; padding: 20px 16px; display: grid; gap: 12px; box-shadow: var(--bayang); } .lembar h2 { font-size: 22px; line-height: 28px; font-weight: 700; }
-.lembar h2 + p { margin-top: -10px; }
+.lembar > div:first-child { display: grid; gap: 12px; } .lembar h2 { outline: 0; } .lembar h2 + p { margin-top: -10px; }
+.lembar .daftar-desa h2 { font-size: 18px; line-height: 24px; font-weight: 600; }
 .layar-peta .maplibregl-ctrl-bottom-right, .layar-peta .maplibregl-ctrl-bottom-left { bottom: 20px; } .layar-peta .peta-contoh { bottom: 56px; }
 .legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; line-height: 20px; } .legenda li { display: flex; align-items: center; gap: 6px; } .legenda i { width: 14px; height: 14px; }
 [data-warna="jarang"] { background: var(--jarang); } [data-warna="kadang"] { background: var(--kadang); } [data-warna="sering"] { background: var(--sering); }
+/* Titik desa yang punya catatan. Bentuknya sama dengan gambarTanda() di Peta.tsx */
+[data-tanda] { flex: none; width: 17px; height: 17px; border-radius: 50%; background: var(--tercatat); } [data-tanda="lama"] { width: 14px; height: 14px; margin: 0 1.5px; border-radius: 0; rotate: 45deg; background: #fff; border: 3px solid var(--redup); }
+.keterangan { display: grid; gap: 8px; font-size: 14px; line-height: 20px; } .keterangan summary { min-height: 44px; } .keterangan summary > span { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 600; } .keterangan summary span span { display: flex; align-items: center; gap: 8px; } .keterangan p + p { margin-top: 6px; } .keterangan small { font-size: 14px; font-weight: 400; color: var(--redup); } .keterangan[open] small { display: none; }
+.daftar-desa summary { min-height: 48px; border-top: 1px solid var(--garis); } .daftar-desa summary > span { flex: 1; color: var(--redup); } .daftar-desa strong { color: var(--tinta); } .daftar-desa h2 { padding-bottom: 8px; }
+.daftar-desa button { display: flex; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 10px; background: none; text-align: left; } .daftar-desa [data-tanda] { margin-top: 3px; } .daftar-desa button strong { display: block; } .daftar-desa button span span { font-size: 14px; line-height: 20px; color: var(--redup); } .daftar-desa button:hover, .daftar-desa [aria-current] { background: var(--utama-lembut); }
+.peta-keterangan { position: absolute; left: 16px; bottom: 40px; z-index: 2; width: min(330px, calc(100% - 90px)); padding: 4px 14px; border-radius: 12px; background: var(--permukaan); box-shadow: var(--bayang); } .peta-keterangan .keterangan { padding-bottom: 4px; }
+.peta-keterangan div.keterangan { display: flex; align-items: center; gap: 12px; } .peta-keterangan .tombol { flex: none; min-height: 44px; padding: 8px 14px; }
 .peta-kecil { height: 180px; border-radius: 16px; overflow: hidden; }
 
 /* Cari */
@@ -142,15 +151,17 @@ dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); 
 @media (min-width: 960px) {
   .app { height: 100dvh; } main { min-height: 0; overflow: auto; }
   .belah { flex: 1; min-height: 0; display: grid; grid-template-columns: 420px minmax(0, 1fr); } .kiri { overflow: auto; } .kanan { position: relative; }
-  /* Tingginya dibatasi supaya tombol zoom di kanan bawah peta tidak tertutup. Lebar + jarak kanannya (352) dipakai tepiKanan di App.tsx. */
+  /* Tingginya dibatasi supaya tombol zoom di kanan bawah peta tidak tertutup. Lebar + jarak kanannya (352) dipakai tepi di App.tsx. */
   aside.apung { position: absolute; top: 24px; right: 24px; width: 328px; max-height: calc(100% - 150px); z-index: 2; gap: 20px; overflow-y: auto; scrollbar-width: thin; } .apung .kartu { padding: 0; }
-  .layar-peta .lembar { position: absolute; top: 90px; left: 16px; width: 360px; margin: 0; border-radius: 16px; } .peta-atas { width: 420px; right: auto; }
+  .layar-peta .lembar { position: absolute; top: 90px; left: 16px; width: 360px; max-height: calc(100% - 106px); overflow-y: auto; scrollbar-width: thin; margin: 0; border-radius: 16px; } .peta-atas { width: 420px; right: auto; }
   .layar-peta .maplibregl-ctrl-bottom-right, .layar-peta .maplibregl-ctrl-bottom-left { bottom: 0; } .isi.sempit { padding-top: 32px; }
   .tanya { inset: var(--atas, 65px) 0 0 auto; width: 400px; z-index: 4; padding: 0; border-left: 1px solid var(--garis); } .tanya > .tombol { display: none; } .app[data-tanya] main { margin-right: 400px; }
 }
+/* Di laptop kecil dibuat lebar dan pendek, supaya tidak naik sampai ke kartu catatan. */
+@media (min-width: 960px) and (max-width: 1199px) { .peta-keterangan { width: calc(100% - 90px); } }
 /* Dengan panel terbuka, peta di Beranda terlalu sempit di laptop biasa. Catatan banjirnya pindah ke bawah status. */
 @media (min-width: 960px) and (max-width: 1439px) {
-  .app[data-tanya] .belah { display: block; overflow: auto; } .app[data-tanya] .kiri { overflow: visible; } .app[data-tanya] .kanan > .peta { display: none; }
+  .app[data-tanya] .belah { display: block; overflow: auto; } .app[data-tanya] .kiri { overflow: visible; } .app[data-tanya] .kanan > :is(.peta, .peta-keterangan) { display: none; }
   .app[data-tanya] aside.apung { position: static; width: auto; max-height: none; margin: 0 16px 24px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
