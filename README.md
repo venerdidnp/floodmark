@@ -74,6 +74,8 @@ Catatan banjir tidak dipakai untuk status siaga atau notifikasi. Itu hanya dari 
 
 Menu **Tanya** membuka asisten yang bisa mengecek catatan banjir dan peringatan BMKG di satu desa atau satu kecamatan, memberi langkah siaga, dan membuka satu desa di halaman. Pengunjung bisa langsung bertanya tanpa kunci. AI-nya dari Google atau Groq, dipanggil lewat server floodmark memakai kunci pemilik situs.
 
+Kalau pesannya terdengar seperti keadaan bahaya, misalnya "air masuk rumah, aku terjebak", muncul kartu darurat di atas kolom tulis. Isinya tombol telepon 112 dan 115, ditambah langkah dari Buku Saku BNPB. Kartu ini tidak memakai AI, jadi tetap muncul saat AI-nya mati atau jatahnya habis. Kata-kata yang dikenali ada di `frontend/public/agent/bahaya.js`.
+
 Asistennya sendiri jalan di browser pengunjung. Server hanya menambahkan kunci lalu meneruskan percakapan. Asisten tidak menentukan status siaga. Peringatan di halaman tetap dari aturan di `backend/src/status.ts`.
 
 ### Menyalakan AI bawaan
@@ -100,11 +102,17 @@ Jangan commit `backend/.env`. Git sudah mengabaikannya. Di server hosting, isi v
 | `AI_MODEL` | Model utama | Model pertama di tabel atas, sesuai alamatnya |
 | `AI_MODEL_CADANGAN` | Dicoba berurutan kalau model utama gagal, dipisah koma. Kosong berarti tanpa cadangan | Sama seperti tabel atas |
 | `AI_MAKS_TOKEN` | Panjang jawaban paling banyak, tidak bisa lebih dari 8192 | 1500 untuk Groq, 8192 untuk yang lain |
+| `AI_BERPIKIR` | Seberapa lama model berpikir: `low`, `medium`, atau `high`. Makin tinggi, makin lambat dan makin banyak token | `medium` untuk gpt-oss, tidak dikirim untuk yang lain |
+| `AI_SUHU` | Dari `0` sampai `2`. Makin rendah, jawabannya makin konsisten | `0.2` untuk gpt-oss, tidak dikirim untuk yang lain |
 | `AI_BATAS_HARIAN` | Panggilan ke semua penyedia per hari (WIB), untuk seluruh server. `0` berarti tidak boleh ada panggilan | `300` |
+
+Untuk Groq dan Google, `AI_BERPIKIR` yang tidak didukung modelnya tidak dikirim. Untuk penyedia lain, isinya diteruskan apa adanya. `AI_SUHU` tidak pernah dikirim ke Google, karena [model Gemini yang baru sudah tidak memakainya](https://aistudio.google.com/docs/whats-new-gemini-3.6).
+
+Jawaban terpanjang, yaitu untuk desa dengan 6 catatan, butuh sekitar 525 token. Token untuk berpikir bisa ikut dihitung di `AI_MAKS_TOKEN`, dan dengan 1500 masih ada sisa sekitar 975. Kalau di log ada tulisan `TERPOTONG`, naikkan `AI_MAKS_TOKEN` atau turunkan `AI_BERPIKIR`.
 
 ### Memakai dua penyedia
 
-Isi juga `AI2_KEY`, `AI2_URL`, `AI2_MODEL`, `AI2_MODEL_CADANGAN`, dan `AI2_MAKS_TOKEN`. Artinya sama dengan yang berawalan `AI_`. Penyedia kedua baru dicoba setelah semua model penyedia pertama gagal. Contohnya Groq dulu, lalu Google.
+Isi juga `AI2_KEY`, `AI2_URL`, `AI2_MODEL`, `AI2_MODEL_CADANGAN`, `AI2_MAKS_TOKEN`, `AI2_BERPIKIR`, dan `AI2_SUHU`. Artinya sama dengan yang berawalan `AI_`. Penyedia kedua baru dicoba setelah semua model penyedia pertama gagal. Contohnya Groq dulu, lalu Google.
 
 Yang membuat server pindah model:
 
@@ -121,14 +129,17 @@ npm run build && npm start   # di satu terminal
 npm run cek-ai               # di terminal lain
 ```
 
-Skrip ini mengirim delapan pertanyaan ke AI bawaan, menampilkan jawabannya, lalu menyimpannya ke `hasil-cek-ai.txt` (tidak ikut di-commit). Tanda **PERLU DILIHAT** berarti ada yang sebaiknya kamu baca, bukan pasti salah. Yang tidak ditandai juga tetap perlu dibaca.
+Skrip ini mengirim sepuluh pertanyaan ke AI bawaan, menampilkan jawabannya, lalu menyimpannya ke `hasil-cek-ai.txt`. Hasil sebelumnya dipindah ke `hasil-cek-ai-sebelumnya.txt`, supaya bisa dibandingkan. Keduanya tidak ikut di-commit.
+
+Yang diperiksa otomatis antara lain langkah di luar panduan BNPB, tautan sumber yang kurang, tabel, bahasa campur, nilai mentah, dan jawaban yang terlalu panjang. Tanda **PERLU DILIHAT** berarti ada yang sebaiknya kamu baca, bukan pasti salah. Yang tidak ditandai juga tetap perlu dibaca.
 
 | Variabel | Arti | Bawaan |
 |---|---|---|
+| `CEK_NOMOR` | Nomor pertanyaan yang dijalankan, misalnya `3,7` | Semua |
 | `CEK_JEDA` | Jeda antarpertanyaan, dalam detik | `5` |
 | `CEK_URL` | Alamat server | `http://localhost:3001` |
 
-Untuk Groq pakai jeda lebih panjang, supaya jatah per menitnya tidak habis: `CEK_JEDA=60 npm run cek-ai`. Sekali jalan memakai sekitar 17 panggilan, jadi menjalankannya dua kali dalam 10 menit kena batas per IP. Butuh Node.js 22.15 atau lebih baru.
+Untuk Groq pakai jeda lebih panjang, supaya jatah per menitnya tidak habis: `CEK_JEDA=60 npm run cek-ai`. Sekali jalan memakai sekitar 20 panggilan, jadi menjalankannya dua kali dalam 10 menit kena batas per IP. Butuh Node.js 22.15 atau lebih baru.
 
 ### Batas pemakaian
 
@@ -147,7 +158,7 @@ Penyedianya juga punya batas sendiri, dan biasanya habis lebih dulu. Untuk tiga 
 - Hasil pengecekan yang dipakai untuk menjawab: nama desa atau kecamatan, catatan banjir dan sumbernya, status BMKG, atau langkah siaga.
 - Petunjuk untuk asistennya. Isinya memang terbuka, ada di `floodmark.network.json`.
 
-Lokasi GPS, IP, dan desa yang disimpan pengunjung tidak ikut dikirim, kecuali pengunjung menuliskannya sendiri. Server floodmark tidak menyimpan percakapan. Log hanya berisi waktu, nama host penyedia, model, status, lama proses, dan jumlah token.
+Lokasi GPS, IP, dan desa yang disimpan pengunjung tidak ikut dikirim, kecuali pengunjung menuliskannya sendiri. Server floodmark tidak menyimpan percakapan. Log hanya berisi waktu, nama host penyedia, model, status, lama proses, jumlah token, dan tanda kalau jawabannya terpotong.
 
 - **Google**: di paket gratis, [percakapan bisa dipakai untuk mengembangkan produk Google](https://ai.google.dev/gemini-api/terms) dan bisa dibaca petugasnya.
 - **Groq**: [tidak memakai percakapan untuk melatih model](https://console.groq.com/docs/legal/services-agreement). Biasanya percakapan juga tidak disimpan, tapi [bisa dicatat sampai 30 hari](https://console.groq.com/docs/your-data) di Amerika Serikat untuk memeriksa gangguan atau penyalahgunaan. Pencatatan itu bisa dimatikan di https://console.groq.com/settings/data-controls.
@@ -183,7 +194,7 @@ Pengunjung web itu diminta setuju dulu sebelum floodmark dihubungi. AI-nya memak
 
 ### Mengubah asistennya
 
-Petunjuk dan pembagian tugas agent ada di `frontend/public/floodmark.hocon`. File berikut hasil build, jadi jangan diedit tangan: `floodmark.network.json`, `agent-mcp.json`, isi `.well-known/`, `bridge/action-bridge.html`, dan `bridge/agent-manifest.json`. Setelah mengubah `.hocon`, `agent-manifest.json`, atau daftar aksinya, bangun ulang:
+Petunjuk dan pembagian tugas agent ada di `frontend/public/floodmark.hocon`. Langkah untuk keadaan bahaya di situ disalin dari `agent/panduan.js`, dan `npm test` gagal kalau keduanya berbeda. Begitu juga terjemahan Inggrisnya di `agent/bahaya.js`. File berikut hasil build, jadi jangan diedit tangan: `floodmark.network.json`, `agent-mcp.json`, isi `.well-known/`, `bridge/action-bridge.html`, dan `bridge/agent-manifest.json`. Setelah mengubah `.hocon`, `agent-manifest.json`, atau daftar aksinya, bangun ulang:
 
 ```bash
 git clone https://github.com/cognizant-ai-labs/agentic-web ~/agentic-web   # sekali saja
@@ -228,7 +239,7 @@ frontend/  React + TypeScript + MapLibre
   src/layar/       empat layar utama
   src/teks.ts      tulisan di halaman
   src/tanya.ts     buka dan tutup panel Tanya
-  public/agent/    data untuk asisten, dan isi panduan yang juga dipakai layar Panduan
+  public/agent/    data untuk asisten, pengenal pesan bahaya, dan isi panduan yang juga dipakai layar Panduan
   public/site-actions.js, public/bridge/   aksi untuk halaman ini dan untuk web lain
   public/runtime/  mesin asisten, disalin apa adanya dari agentic-web
   test-agent/      tes asisten, aksinya, versi offline, dan npm run cek-ai
