@@ -102,12 +102,24 @@ test("penyedia kedua dipakai setelah yang pertama gagal, dengan kunci dan pengat
     assert.match(await (await minta()).text(), /ok/);
     assert.deepEqual(model(), [...urutan, "openai/gpt-oss-120b"]);
     assert.deepEqual(panggilan.map((p) => p.headers.authorization), [...urutan.map(() => `Bearer ${KUNCI}`), "Bearer kunci-rahasia-kedua"]);
-    assert.deepEqual([panggilan[0]!.isi.max_tokens, panggilan.at(-1)!.isi.max_tokens, panggilan[0]!.isi.reasoning_effort, panggilan.at(-1)!.isi.reasoning_effort], [8192, 1200, undefined, "low"]);
+    assert.deepEqual([panggilan[0]!.isi.max_tokens, panggilan.at(-1)!.isi.max_tokens, panggilan[0]!.isi.reasoning_effort, panggilan.at(-1)!.isi.reasoning_effort], [8192, 1200, undefined, "medium"]);
   }
   // Hanya yang kedua yang punya kunci.
   panggilan = []; jawab = (res) => lancar(res, { content: "ok" });
   await (await (await pasang({ AI_KEY: "", AI2_KEY: "kunci-rahasia-kedua", AI2_URL: GROQ, AI2_MODEL: "satu" }))()).text();
   assert.deepEqual(model(), ["satu"]);
+});
+test("usaha berpikir dan suhu: ada bawaannya untuk gpt-oss, dan untuk model lain hanya kalau diisi dan didukung", async (t) => {
+  belokkan(t);
+  const kirim = async (atur: Record<string, string>) => { panggilan = []; jawab = (res) => lancar(res, { content: "ok" }); await (await (await pasang({ AI_MODEL_CADANGAN: "", ...atur }))()).text(); const { reasoning_effort, temperature } = panggilan[0]!.isi; return [reasoning_effort, temperature]; };
+  const OSS = { AI_URL: GROQ, AI_MODEL: "openai/gpt-oss-120b" }, QWEN = { AI_URL: GROQ, AI_MODEL: "qwen/qwen3.8-27b" }, GEMINI = { AI_URL: GOOGLE, AI_MODEL: "gemini-3.8-flash" }, isi = (AI_BERPIKIR: string, AI_SUHU: string) => ({ AI_BERPIKIR, AI_SUHU });
+  for (const [atur, hasil] of [[OSS, ["medium", 0.2]], [{ ...OSS, ...isi("", "") }, ["medium", 0.2]], [{ ...OSS, ...isi("high", "0") }, ["high", 0]], [{ ...OSS, ...isi("low", "0,5") }, ["low", 0.5]], [{ ...OSS, ...isi("none", "panas") }, ["medium", 0.2]], [{ ...OSS, ...isi("medium", "3") }, ["medium", 0.2]],
+    [QWEN, [undefined, undefined]], [{ ...QWEN, ...isi("none", "0.7") }, ["none", 0.7]], [{ ...QWEN, AI_MODEL: "qwen/qwen3-32b", ...isi("medium", "") }, [undefined, undefined]], [{ ...QWEN, AI_MODEL: "llama-lain", ...isi("medium", "0.3") }, [undefined, 0.3]],
+    [GEMINI, [undefined, undefined]], [{ ...GEMINI, ...isi("low", "0.2") }, ["low", undefined]], [{ ...GEMINI, ...isi("none", "0.2") }, [undefined, undefined]], [{ AI_MODEL: "model-lain" }, [undefined, undefined]], [{ AI_MODEL: "model-lain", ...isi("tinggi", "1.5") }, ["tinggi", 1.5]]] as const) assert.deepEqual(await kirim(atur), hasil, JSON.stringify(atur));
+  // Penyedia kedua punya pengaturannya sendiri.
+  const minta = await pasang({ ...OSS, AI_MODEL_CADANGAN: "", ...isi("high", "1"), AI2_KEY: "k", AI2_URL: GROQ, AI2_MODEL: "openai/gpt-oss-20b", AI2_MODEL_CADANGAN: "", AI2_BERPIKIR: "low", AI2_SUHU: "0.4" });
+  panggilan = []; jawab = (res, p) => p.isi.model.endsWith("120b") ? galat(res, 413) : lancar(res, { content: "ok" }); await (await minta()).text();
+  assert.deepEqual(panggilan.map((p) => [p.isi.reasoning_effort, p.isi.temperature]), [["high", 1], ["low", 0.4]]);
 });
 test("nilai bawaan sama dengan contoh di .env.example, dan .env lama tanpa AI_MAKS_TOKEN tetap jalan", async (t) => {
   belokkan(t);
@@ -119,6 +131,8 @@ test("nilai bawaan sama dengan contoh di .env.example, dan .env lama tanpa AI_MA
     panggilan = []; await galatRapi(await minta(), 503, /AI sedang ramai/);
     assert.deepEqual(model(), [c.AI_MODEL, ...c.AI_MODEL_CADANGAN!.split(",")]);
     assert.ok(panggilan.every((p) => p.alamat === `${c.AI_URL}/chat/completions` && String(p.isi.max_tokens) === c.AI_MAKS_TOKEN && p.isi.stream_options.include_usage));
+    // Bawaan gpt-oss di contoh sama dengan yang dipakai kalau barisnya tidak ada.
+    if (c.AI_BERPIKIR) assert.deepEqual([panggilan[0]!.isi.reasoning_effort, String(panggilan[0]!.isi.temperature)], [c.AI_BERPIKIR, c.AI_SUHU]);
   }
   for (const [isi, hasil] of [["500", 500], ["99999", 8192], ["", 8192], ["abc", 8192]] as const) { const minta = await pasang({ AI_MAKS_TOKEN: isi }); panggilan = []; await (await minta()).text(); assert.equal(panggilan[0]!.isi.max_tokens, hasil, isi); }
 });
@@ -163,6 +177,13 @@ test("log mencatat host dan jumlah token kalau penyedia mengirimnya", async (t) 
     log = []; jawab = (res) => { res.writeHead(200); res.write(potong({ content: "rahasia" })); res.end(`data: ${JSON.stringify(usage)}\n\ndata: [DONE]\n\n`); };
     await (await (await pasang({ AI_URL: url }))()).text(); await jeda(20);
     assert.match(log.join("\n"), new RegExp(`^\\S+Z AI ${new URL(url).host} utama 200 \\d+ ms token 900\\+40$`));
+  }
+});
+test("jawaban yang terpotong oleh batas token tercatat di log", async () => {
+  for (const [alasan, akhir] of [["length", " TERPOTONG"], ["stop", ""]] as const) {
+    log = []; jawab = (res) => { res.writeHead(200); res.write(potong({ content: 'rahasia "finish_reason":"length"' })); res.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: alasan }], usage: { prompt_tokens: 9, completion_tokens: 1500 } })}\n\ndata: [DONE]\n\n`); };
+    await (await (await pasang())()).text(); await jeda(20);
+    assert.match(log.join("\n"), new RegExp(`utama 200 \\d+ ms token 9\\+1500${akhir}$`));
   }
 });
 test("setelah stream dimulai tidak diulang, dan putusnya sampai ke browser", async () => {

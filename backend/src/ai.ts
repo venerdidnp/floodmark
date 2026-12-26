@@ -28,13 +28,22 @@ const BAWAAN: Record<string, { model: string[]; maks: number }> = {
   [GOOGLE]: { model: ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"], maks: MAKS_TOKEN },
 };
 
-interface Penyedia { awalan: string; kunci: string; url: string; host: string; model: string[]; maks: number }
+interface Penyedia { awalan: string; kunci: string; url: string; host: string; model: string[]; maks: number; berpikir?: string; suhu?: string }
 /** Satu penyedia dari .env, dibaca tiap permintaan. Kosong kalau kuncinya tidak ada. */
 function penyedia(awalan: "AI" | "AI2"): Penyedia[] {
   const isi = (nama: string) => process.env[`${awalan}_${nama}`]?.trim();
   const kunci = isi("KEY"), url = (isi("URL") || `https://${GROQ}/openai/v1`).replace(/\/+$/, ""), host = URL.canParse(url) ? new URL(url).host : "alamat-salah", bawaan = BAWAAN[host];
   const model = [isi("MODEL") || bawaan?.model[0] || "", ...(isi("MODEL_CADANGAN")?.split(",") ?? bawaan?.model.slice(1) ?? [])].map((m) => m.trim()).filter(Boolean), maks = Number(isi("MAKS_TOKEN"));
-  return kunci && model.length ? [{ awalan, kunci, url, host, model: [...new Set(model)], maks: maks >= 1 ? Math.min(Math.floor(maks), MAKS_TOKEN) : bawaan?.maks ?? MAKS_TOKEN }] : [];
+  return kunci && model.length ? [{ awalan, kunci, url, host, model: [...new Set(model)], maks: maks >= 1 ? Math.min(Math.floor(maks), MAKS_TOKEN) : bawaan?.maks ?? MAKS_TOKEN, berpikir: isi("BERPIKIR"), suhu: isi("SUHU") }] : [];
+}
+/** Usaha berpikir dan suhu untuk satu model. Nilai yang tidak didukung model itu dibalas 400 oleh penyedianya, jadi tidak dikirim. Di penyedia lain, isinya diteruskan apa adanya. */
+function pengaturan({ host, dipakai, berpikir, suhu }: Pilihan) {
+  const oss = dipakai.includes("gpt-oss"), angka = suhu ? Number(suhu.replace(",", ".")) : NaN;
+  // https://console.groq.com/docs/reasoning dan https://ai.google.dev/gemini-api/docs/openai
+  const bisa = oss || host === GOOGLE ? ["low", "medium", "high"] : host !== GROQ ? null : dipakai.includes("qwen3.8") ? ["none", "default", "low", "medium", "high"] : dipakai.includes("qwen3") ? ["none", "default"] : [];
+  const usaha = berpikir && (!bisa || bisa.includes(berpikir)) ? berpikir : oss ? "medium" : undefined;
+  const panas = host === GOOGLE ? undefined : angka >= 0 && angka <= 2 ? angka : oss ? 0.2 : undefined; // Google sudah tidak memakai suhu untuk Gemini, dan meminta supaya tidak dikirim
+  return { ...(usaha && { reasoning_effort: usaha }), ...(panas !== undefined && { temperature: panas }) };
 }
 function batasHarian() { const batas = Number(process.env.AI_BATAS_HARIAN?.trim() || 300); return Number.isFinite(batas) ? batas : 300; }
 
@@ -89,7 +98,7 @@ export function perantaraAi({ batasWaktu = 55_000, batasCoba = 20_000 } = {}) {
     if (harian.hari !== hari) harian = { hari, jumlah: 0 };
     return harian.jumlah < batas && ++harian.jumlah > 0;
   }
-  /** Mencatat model pembuat tiap tool call, dan mengembalikan jumlah token kalau penyedianya mengirimkannya. */
+  /** Mencatat model pembuat tiap tool call, dan mengembalikan keterangan untuk log: jumlah token, dan apakah jawabannya terpotong oleh AI_MAKS_TOKEN. */
   function bacaAliran(teks: string, nama: string) {
     let token = "";
     for (const baris of teks.split("\n")) {
@@ -101,7 +110,7 @@ export function perantaraAi({ batasWaktu = 55_000, batasCoba = 20_000 } = {}) {
       } catch { /* bukan potongan JSON */ }
     }
     for (const t of pembuat.keys()) { if (pembuat.size <= 500) break; pembuat.delete(t); }
-    return token;
+    return token + (/"finish_reason":\s*"length"/.test(teks) ? " TERPOTONG" : "");
   }
   /** Lanjutan satu pertanyaan didahulukan ke model yang membuat tool call-nya, supaya tidak menunggu lagi model yang tadi lambat. */
   function urutan(semua: Pilihan[], pesan: Pesan[]) {
@@ -148,7 +157,7 @@ export function perantaraAi({ batasWaktu = 55_000, batasCoba = 20_000 } = {}) {
           method: "POST", signal: AbortSignal.any([signal, coba.signal]), redirect: "error", headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.kunci}` },
           body: JSON.stringify({ model: p.dipakai, messages: untuk(p, messages), ...(tools.length ? { tools, tool_choice: "auto" } : {}), stream: true, max_tokens: p.maks,
             ...(BAWAAN[p.host] ? { stream_options: { include_usage: true } } : {}), // supaya jumlah tokennya ikut dikirim
-            ...(p.dipakai.includes("gpt-oss") ? { reasoning_effort: "low" } : {}) }), // berpikir singkat, supaya hemat jatah
+            ...pengaturan(p) }),
         });
         if (!balasan.ok) { const g = await bacaGagal(balasan, i === 0); catat(balasan.status); await gagal(g); continue; }
         pembaca = balasan.body!.getReader();
