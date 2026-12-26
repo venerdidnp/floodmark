@@ -3,4 +3,5 @@ dist/
 .env
 *.log
 hasil-cek-ai.txt
+hasil-cek-ai-sebelumnya.txt
 .DS_Store

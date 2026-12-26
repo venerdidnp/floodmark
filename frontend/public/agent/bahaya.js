@@ -28,13 +28,15 @@ function terjadi(re, klausa) {
   return !umum || SEKARANG.test(klausa.slice(umum.index + umum[0].length));
 }
 
-/** Bahasa sebuah pesan dari kata-kata yang paling umum. Kalau seri atau tidak ada yang dikenal, "id". */
-export function bahasa(teks) {
+/** Jumlah kata Indonesia dan Inggris yang paling umum di sebuah teks. */
+export function hitungBahasa(teks) {
   const hitung = (re) => teks.toLowerCase().replace(/’/g, "'").match(re)?.length ?? 0;
   const en = hitung(/\b(?:the|a|an|is|are|am|was|were|i|i'm|im|we|we're|you|my|our|me|us|it|its|in|on|at|of|to|from|for|and|or|not|no|there|this|that|what|how|which|have|has|had|with|water|flood|floods|flooded|flooding|house|home|help|please|trapped|stuck|can't|cannot|out|coming|rising|rain|now|today|records?|village|district|warning|check|before|heavy|residents|need|rescue|leave|get|my|son|emergency|safe)\b/g);
   const id = hitung(/\b(?:yang|di|ke|dari|dan|atau|untuk|dengan|ini|itu|ada|tidak|nggak|enggak|gak|ga|belum|bukan|sudah|udah|aku|saya|kami|kita|kamu|anda|air|rumah|banjir|tolong|terjebak|kejebak|masuk|naik|keluar|bisa|hujan|lebat|ringan|sedang|petir|hari|catatan|desa|kecamatan|kabupaten|peringatan|sebelum|kondisi|terbaru|warga|sekitar|tinggi|sumber|cek|pada|akan|juga|karena|sekarang|dalam|bulan|pukul)\b/g);
-  return en > id ? "en" : "id";
+  return { id, en };
 }
+/** Bahasa sebuah pesan. Kalau seri atau tidak ada yang dikenal, "id". */
+export const bahasa = (teks) => { const { id, en } = hitungBahasa(teks); return en > id ? "en" : "id"; };
 
 /** null kalau tidak terlihat seperti bahaya. keadaan adalah id bagian di panduan.js. */
 export function kenaliBahaya(teks) {
