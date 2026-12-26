@@ -40,5 +40,5 @@ export function TanpaRiwayat({ riwayat, gagal }: { riwayat: Riwayat | null; gaga
   if (gagal) return <p className="redup">Riwayat genangan gagal dimuat. Coba lagi sebentar.</p>;
   if (!riwayat) return <p className="redup">Membaca riwayat genangan…</p>;
   if (riwayat.tersedia) return null;
-  return <p className="redup">Citra satelit untuk titik ini belum diolah, jadi riwayat genangannya belum diketahui.</p>;
+  return <p className="redup">{riwayat.alasan === "belum-tersedia" ? "Data satelit belum tersedia. Bukan berarti tidak pernah tergenang." : "Citra satelit untuk titik ini belum diolah, jadi riwayat genangannya belum diketahui."}</p>;
 }

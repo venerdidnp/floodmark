@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ambilStatus, type Desa, type Titik } from "../api";
 import { useKejadian, useRiwayat } from "../data";
-import { TanpaRiwayat } from "../komponen/Bagian";
+import { LencanaContoh, TanpaRiwayat } from "../komponen/Bagian";
 import { CariDesa } from "../komponen/CariDesa";
 import { RingkasanCatatan } from "../komponen/CatatanBanjir";
 import { Ikon } from "../komponen/Ikon";
@@ -29,7 +29,7 @@ export function LayarPeta({ titik, onPilih, onRinci }: { titik: Titik | null; on
         <h2>{titik?.nama ?? "Ketuk peta untuk memilih titik"}</h2>
         {titik && <RingkasanCatatan adaDesa={!!titik.desa} kejadian={kejadian} gagal={kejadianGagal} />}
         {titik && (riwayat?.tersedia
-          ? <p className="redup">{riwayat.total ? `Dari satelit, terlihat tergenang ${riwayat.total} kali sejak ${riwayat.tahun[0]!.tahun}` : "Belum ada genangan yang terdeteksi satelit"}</p>
+          ? <><p className="redup">{riwayat.total ? `Dari satelit, terlihat tergenang ${riwayat.total} kali sejak ${riwayat.tahun[0]!.tahun}` : "Belum ada genangan yang terdeteksi satelit"}</p>{riwayat.contoh && <LencanaContoh />}</>
           : <TanpaRiwayat riwayat={riwayat} gagal={gagal} />)}
         {pesan && <p role="status">{pesan}</p>}
         {riwayat?.tersedia && <Legenda />}

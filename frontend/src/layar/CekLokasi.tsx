@@ -53,7 +53,7 @@ export function CekLokasi({ titik, desa, dipilih, letakGagal, onPilih, onSimpan 
         {ada && <div className="kartu"><GrafikTahun riwayat={ada} /></div>}
         <div className="peta-kecil"><Peta titik={titikIni} diam zoom={13.2} /></div>
         {ada && <div className="kartu rapat"><DaftarLangkah langkah={fakta} /></div>}
-        <p className="kecil redup">Hasil ini untuk satu titik, bukan seluruh desa. Genangan singkat di antara bangunan bisa tidak terlihat satelit, jadi tanyakan juga ke warga sekitar.</p>
+        {ada && <p className="kecil redup">Hasil ini untuk satu titik, bukan seluruh desa. Genangan singkat di antara bangunan bisa tidak terlihat satelit, jadi tanyakan juga ke warga sekitar.</p>}
       </> : <p className="redup" role="status">{letakGagal ? "Letak desa ini belum bisa dibaca dari BMKG. Coba lagi sebentar." : "Mencari letak desa…"}</p>}</Bagian>
       {desaIni && desaIni.adm4 !== desa.adm4 && <button className="tombol utama" onClick={() => onSimpan(desaIni)}>Jadikan {desaIni.desa} lokasiku</button>}
     </div>

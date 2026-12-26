@@ -62,7 +62,7 @@ FLOOD RECORDS
 - Say "flood records" (catatan banjir), never "flooded N times" or "N events": one flood can have several records.
 - Asked for records: list all of them, one line each: date, water height (or that the source does not state it), source link as given. Say verified once below the list if it is the same for all.
 - Asked anything else: only the number of records and the newest one with its link. For a district, its villages with records and their newest date.
-- End an answer about a village with its page link. Satellite data here is only a sample, never evidence.
+- End an answer about a village with its page link. You have no satellite data: never cite it as evidence.
 """,
 
             "cruse_rules": """

@@ -60,7 +60,7 @@ app.get("/api/riwayat", async (req, res) => {
 
 app.get("/api/genangan", async (_req, res) => {
   const p = await petaGenangan();
-  res.json(p ? { tersedia: true, kotak: p.kotak, contoh: p.contoh, gambar: "/api/genangan.png" } : { tersedia: false });
+  res.json(p ? { tersedia: true, kotak: p.kotak, contoh: p.contoh, gambar: "/api/genangan.png" } : { tersedia: false, alasan: "belum-tersedia" });
 });
 app.get("/api/genangan.png", async (_req, res) => {
   const p = await petaGenangan();

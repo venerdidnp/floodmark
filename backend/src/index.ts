@@ -9,5 +9,5 @@ muatEnv(fileURLToPath(new URL("../.env", import.meta.url)));
 const port = Number(process.env.PORT ?? 3001);
 app.listen(port, () => {
   console.log(`Backend jalan di http://localhost:${port}`);
-  if (pakaiContoh) console.log("Riwayat genangan masih DATA CONTOH. Taruh hasil Earth Engine di data/riwayat.tif.");
+  if (pakaiContoh()) console.log("Riwayat genangan memakai DATA CONTOH, karena DATA_CONTOH=1.");
 });

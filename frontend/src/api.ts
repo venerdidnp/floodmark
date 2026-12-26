@@ -13,7 +13,7 @@ export interface Status {
   diperbarui: string;
 }
 export type Riwayat =
-  | { tersedia: false; alasan: "belum-diolah" | "di-luar-area" }
+  | { tersedia: false; alasan: "belum-tersedia" | "di-luar-area" }
   | { tersedia: true; contoh: boolean; total: number; citra: number; tahun: { tahun: number; kali: number }[]; bedaCm: number; sawah: boolean };
 export interface Catatan {
   adm4: string; tanggal: string; minCm: number | null; maksCm: number | null; kisaranKecamatan: string | null;

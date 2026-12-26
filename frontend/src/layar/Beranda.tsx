@@ -34,12 +34,9 @@ export function Beranda({ status, gagal, kejadian, kejadianGagal, riwayat, riway
         {/* Di laptop, catatan dan riwayat satelit ada di kartu di atas peta (App.tsx). */}
         {!bahaya && !lebar && <>
           <button className={`tombol ${tingkat === "waspada" ? "darurat" : "sekunder"}`} onClick={onBantuan}><Ikon nama="telepon" ukuran={20} />Minta bantuan</button>
-          <CatatanBanjir adaDesa kejadian={kejadian} gagal={kejadianGagal} />
+          <CatatanBanjir adaDesa kejadian={kejadian} gagal={kejadianGagal} onPeta={onPeta} />
           <Bagian judul="Riwayat genangan dari satelit">
-            <div className="kartu">
-              <RiwayatSatelit riwayat={riwayat} gagal={riwayatGagal} />
-              <button className="tombol sekunder" onClick={onPeta}><Ikon nama="peta" ukuran={20} />Lihat di peta</button>
-            </div>
+            <div className="kartu"><RiwayatSatelit riwayat={riwayat} gagal={riwayatGagal} /></div>
           </Bagian>
         </>}
       </div>

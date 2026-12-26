@@ -4,6 +4,7 @@ import type { Kejadian } from "../api";
 import { ringkasCatatan, tinggiAir } from "../teks";
 import { tanggalLengkap } from "../waktu";
 import { Bagian } from "./Bagian";
+import { Ikon } from "./Ikon";
 
 interface Props { adaDesa: boolean; kejadian: Kejadian | null; gagal: boolean }
 const AWAL = 3;
@@ -19,7 +20,7 @@ function pengganti({ adaDesa, kejadian, gagal }: Props): string | null {
 
 export const RingkasanCatatan = (p: Props) => <p className="redup">{pengganti(p) ?? ringkasCatatan(p.kejadian!.catatan)}</p>;
 
-export function CatatanBanjir({ onDesa, ...p }: Props & { onDesa?: (adm4: string, nama: string) => void }) {
+export function CatatanBanjir({ onDesa, onPeta, ...p }: Props & { onDesa?: (adm4: string, nama: string) => void; onPeta?: () => void }) {
   const daftar = useRef<HTMLUListElement>(null);
   const [dibuka, setDibuka] = useState(""); // adm4 yang daftarnya dibuka penuh, jadi desa lain mulai dari 3 terbaru lagi
   const { catatan = [], sekitar = [] } = p.kejadian ?? {};
@@ -47,6 +48,7 @@ export function CatatanBanjir({ onDesa, ...p }: Props & { onDesa?: (adm4: string
           </ul>
           {catatan.length > AWAL && <button className="tombol sekunder" onClick={ubah}>{semua ? "Tampilkan 3 terbaru" : "Lihat semua"}</button>}
         </>}
+        {onPeta && <button className="tombol sekunder" onClick={onPeta}><Ikon nama="peta" ukuran={20} />Lihat di peta</button>}
         {sekitar.length > 0 && <div className="sekitar">
           <h3>Desa lain di kecamatan ini yang punya catatan</h3>
           <ul>{sekitar.map((d) => <li key={d.adm4}>{onDesa ? <button onClick={() => onDesa(d.adm4, d.desa)}>{d.desa} ({d.jumlah})</button> : `${d.desa} (${d.jumlah})`}</li>)}</ul>
