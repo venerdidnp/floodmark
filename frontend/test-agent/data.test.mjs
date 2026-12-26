@@ -42,7 +42,8 @@ test("0 catatan, di luar cakupan, dan gagal dibaca adalah tiga jawaban yang berb
   atur();
   const kosong = await cek("Kedungbanteng");
   assert.deepEqual([kosong.covered, kosong.record_count, kosong.records], [true, 0, undefined]);
-  assert.match(kosong.records_meaning, /^No record found\. This does not mean the village has never flooded\.$/);
+  assert.match(kosong.records_meaning, /does collect records for this regency, and it has none for this village\. This does not mean the village has never flooded\.$/);
+  assert.equal(kosong.verified, undefined);
   atur({ kejadian: { tercakup: false, catatan: [], sekitar: [] } });
   const luar = await cek("Geger");
   assert.equal(luar.covered, false);
@@ -53,29 +54,28 @@ test("0 catatan, di luar cakupan, dan gagal dibaca adalah tiga jawaban yang berb
     assert.equal(gagal.status, "found");
     assert.deepEqual([gagal.covered, gagal.record_count, gagal.records], [undefined, undefined, undefined]);
     assert.match(gagal.records_error, /could not be read/);
-    assert.equal(gagal.rain.level, "normal");
+    assert.match(gagal.rain.status, /^No BMKG warning is active here now/);
   }
 });
 test("data BMKG yang gagal dibaca selalu unknown, tidak pernah normal", async () => {
   for (const s of [500, new TypeError("putus"), status({ tingkat: "tidak-diketahui", masalah: ["Peringatan dini BMKG tidak bisa dibaca."] }), status({ tingkat: "entah" }), {}]) {
     atur({ status: s });
-    const { rain } = await cek("Kedungbanteng").catch((e) => ({ rain: { level: String(e) } }));
-    assert.equal(rain.level, "unknown");
-    assert.match(rain.meaning, /does not mean it is normal/);
+    const { rain } = await cek("Kedungbanteng").catch((e) => ({ rain: { status: String(e) } }));
+    assert.match(rain.status, /could not be read in full, so the rain status is unknown\. This does not mean it is normal/);
   }
 });
 test("hujan: peringatan, hujan lebat, prakiraan 3 hari, dan waktu dicek dalam WIB", async () => {
   atur({ status: status({ tingkat: "waspada", peringatan: { judul: "Hujan Lebat dan Petir", mulai: "2026-12-25T17:40:00+07:00", sampai: "2026-12-25T21:00:00+07:00" }, hujanLebat: { tanggal: "2026-12-26", jam: "15.00", keterangan: "Hujan Lebat" } }) });
   const { rain } = await cek("Kedungbanteng");
-  assert.equal(rain.level, "warning");
+  assert.match(rain.status, /early warning for heavy weather is active here now/);
   assert.deepEqual(rain.active_warning, { title: "Hujan Lebat dan Petir", from: "2026-12-25 17:40 WIB", until: "2026-12-25 21:00 WIB" });
   assert.deepEqual(rain.heavy_rain, { date: "2026-12-26", weekday: "Saturday", time: "15.00 WIB", condition: "Hujan Lebat" });
   assert.deepEqual(rain.forecast.map((h) => h.weekday), ["Friday", "Saturday", "Sunday"]);
   assert.equal(rain.checked_at, "2026-12-25 08:05 WIB");
   atur({ status: status({ tingkat: "info" }) });
-  assert.equal((await cek("Kedungbanteng")).rain.level, "info");
+  assert.match((await cek("Kedungbanteng")).rain.status, /^No BMKG warning is active here now, but BMKG forecasts heavy rain/);
 });
-test("catatan: paling banyak 10, dengan sumber, dan angka sekecamatan tidak jadi angka desa", async () => {
+test("catatan: paling banyak 10, dengan sumber yang siap disalin, dan angka sekecamatan tidak jadi angka desa", async () => {
   const tinggi = [{ minCm: 10, maksCm: 40 }, { minCm: 20, maksCm: 20 }, { maksCm: 30 }, { minCm: 10 }, { kisaranKecamatan: "30–60 cm" }, {}];
   const isi = Array.from({ length: 12 }, (_, i) => catatan(`2026-01-${31 - i}`, { ...tinggi[i], dicek: i === 0, catatan: i === 0 ? "Isi" : null }));
   atur({ kejadian: { tercakup: true, catatan: isi, sekitar: [{ adm4: "35.15.06.2008", desa: "Banjarasri", jumlah: 6 }] } });
@@ -85,13 +85,28 @@ test("catatan: paling banyak 10, dengan sumber, dan angka sekecamatan tidak jadi
   assert.match(r.records_meaning, /not a number of floods.*10 newest/);
   assert.deepEqual(r.records.slice(0, 4).map((c) => c.water_height), ["10–40 cm", "About 20 cm", "Up to 30 cm", "From 10 cm"]);
   assert.deepEqual([r.records[4].water_height, r.records[4].district_range], [undefined, "30–60 cm"]);
-  assert.deepEqual(r.records[5], { date: "2026-01-26", source: "Contoh", url: "https://contoh.example/berita", verified: false }); // "belum dicek" tetap dikirim
-  assert.deepEqual(r.records[0], { date: "2026-01-31", water_height: "10–40 cm", source: "Contoh", url: "https://contoh.example/berita", verified: true, note: "Isi" });
+  assert.deepEqual(r.records[5], { date: "2026-01-26", source: "[Contoh](https://contoh.example/berita)", verified: "Floodmark has not yet compared this record with its source." });
+  assert.deepEqual(r.records[0], { date: "2026-01-31", water_height: "10–40 cm", source: "[Contoh](https://contoh.example/berita)", verified: "Floodmark has compared this record with its source.", note: "Isi" });
+  assert.equal(r.verified, undefined);
   assert.deepEqual(r.nearby_villages, [{ village: "Banjarasri", record_count: 6 }]);
-  assert.match(r.page_url, /\/#cek\/35\.15\.06\.2010$/);
+  assert.match(r.page, /^\[Kedungbanteng – floodmark\]\(\S+\/#cek\/35\.15\.06\.2010\)$/);
   assert.match(r.today.date, /^\d{4}-\d{2}-\d{2}$/);
   assert.match(r.today.weekday, /day$/);
   assert.doesNotMatch(JSON.stringify(r), /satel/i);
+});
+test("kalau semua catatan sama-sama belum dicek, keterangannya cukup sekali, dan tautannya tidak rusak oleh tanda kurung", async () => {
+  atur({ kejadian: { tercakup: true, catatan: [catatan("2026-01-22", { sumber: "BPBD [Jatim]", url: "https://contoh.example/a(1) b.pdf" }), catatan("2026-01-21")], sekitar: [] } });
+  const r = await cek("Kedungbanteng");
+  assert.deepEqual([r.verified, r.records.map((c) => c.verified)], ["Floodmark has not yet compared these records with their sources.", [undefined, undefined]]);
+  assert.equal(r.records[0].source, "[BPBD Jatim](https://contoh.example/a%281%29%20b.pdf)");
+});
+test("tiap hasil aksi diakhiri pengingat, dan nilai mentah yang pernah tersalin ke jawaban tidak dikirim lagi", async () => {
+  atur({ kejadian: { tercakup: true, catatan: [catatan("2026-01-22")], sekitar: [] } });
+  for (const r of [await cek("Kedungbanteng"), await cek("Sidodadi"), await cek("Zzzzzz"), await cekKec("Buduran"), await halaman.get("get_preparedness_guide").execute({ situation: "trapped" })]) {
+    assert.equal(Object.keys(r).at(-1), "reminder");
+    for (const isi of [/language of the visitor's last message/, /source link of every record/, /no facts or advice of your own/]) assert.match(r.reminder, isi);
+    assert.doesNotMatch(JSON.stringify(r), /"(level|url|page_url)":|"verified":(true|false)/);
+  }
 });
 test("daftar desa yang gagal dibaca bukan berarti desanya tidak ada", async () => {
   atur({ lokasi: 500 });
@@ -105,20 +120,21 @@ test("kecamatan: catatan per desa, peringatan, dan tanpa prakiraan hujan sekecam
   assert.deepEqual(r.villages_with_records[0], { village: "Entalsewu", record_count: 3, newest: "2026-01-22" });
   assert.match(r.records_meaning, /not a number of floods/);
   assert.match(r.also_village, /Buduran in Buduran.*offer to check that village/);
-  assert.deepEqual([r.warning.level, r.warning.title, r.warning.until, r.warning.checked_at], ["active", "Hujan Lebat", "2026-12-25 21:00 WIB", "2026-12-25 08:05 WIB"]);
+  assert.match(r.warning.status, /early warning is active for this district now/);
+  assert.deepEqual([r.warning.title, r.warning.until, r.warning.checked_at], ["Hujan Lebat", "2026-12-25 21:00 WIB", "2026-12-25 08:05 WIB"]);
   assert.equal(r.rain, undefined); assert.match(r.forecast, /per village/);
 });
 test("kecamatan: 0 catatan, belum tercakup, dan gagal dibaca adalah tiga jawaban yang berbeda", async () => {
   atur();
   const kosong = await cekKec("Buduran");
-  assert.deepEqual([kosong.record_count, kosong.records_meaning], [0, "No record found. This does not mean the district has never flooded."]);
-  assert.deepEqual([kosong.warning.level, /does not promise/.test(kosong.warning.meaning)], ["none", true]);
+  assert.deepEqual([kosong.record_count, kosong.records_meaning], [0, "Floodmark does collect records for this regency, and it has none for this district. This does not mean the district has never flooded."]);
+  assert.match(kosong.warning.status, /^No BMKG early warning is active for this district now.*does not promise/);
   atur({ kecamatan: jawabKecamatan(kecamatan({ kecamatan: "Turi", tercakup: false })) });
   assert.match((await cekKec("Turi")).records_meaning, /only for Sidoarjo.*unknown/);
   atur({ kecamatan: jawabKecamatan(kecamatan({ tercakup: null, catatan: null, peringatan: { terbaca: false, aktif: null, diperbarui: "2026-12-25T01:05:00.000Z" } })) });
   const gagal = await cekKec("Buduran");
   assert.equal(gagal.record_count, undefined); assert.match(gagal.records_error, /could not be read/);
-  assert.deepEqual([gagal.warning.level, /does not mean there is none/.test(gagal.warning.meaning)], ["unknown", true]);
+  assert.match(gagal.warning.status, /could not be read, so it is unknown.*does not mean there is none/);
   for (const kecamatan of [500, new TypeError("putus")]) { atur({ kecamatan }); assert.equal((await cekKec("Buduran")).status, "error"); }
 });
 test("kecamatan: nama yang sama di beberapa kabupaten ditanyakan, dan nama desa diarahkan ke check_village", async () => {
@@ -148,7 +164,7 @@ test("panduan agent berasal dari isi layar Panduan, lengkap dengan nomor darurat
     const asli = PANDUAN.find((p) => p.judul === r.title);
     assert.deepEqual(r.steps.map((l) => [l.action, l.detail]), asli.langkah.map((l) => [l.judul, l.isi]));
     assert.deepEqual(r.emergency_numbers.map((n) => n.number), NOMOR.map((n) => n.nomor));
-    assert.equal(r.source.url, SUMBER);
+    assert.ok(r.source.endsWith(`BNPB](${SUMBER})`));
     judul.push(r.title);
   }
   assert.deepEqual(judul, PANDUAN.map((p) => p.judul));

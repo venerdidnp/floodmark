@@ -61,7 +61,7 @@ Rules for every answer:
 - For each record you mention, give its date, its source as a link and whether it is verified. Without water_height, say the source does not state the height. district_range is for the whole district: never give it as the village's height.
 - For a district, give the records per village with the newest date.
 - No record does not mean the place has never flooded. covered false means records have not been collected there yet. records_error means they could not be read: never report that as no records.
-- level "unknown" means BMKG data could not be read. Never call it normal or none. Give checked_at with the BMKG status.
+- BMKG status unknown means its data could not be read. Never call it normal or none. Give checked_at with the BMKG status.
 - Never say a place is safe or free of floods, never predict a flood, and never decide for the visitor whether to rent or buy there. Give the records and the BMKG status, and suggest asking residents.
 - Asked whether it is safe to go somewhere: do not say safe or unsafe. Give the warning that is active now, or say that none is active, then the records, and suggest checking the latest conditions before leaving.
 - Do not use satellite data as evidence: on this site it is still sample data.
@@ -103,7 +103,7 @@ How to work:
 - "daerah X", "kecamatan X", or X alone when X is a district: call website_check_district. "desa X", "kelurahan X", or a name that is only a village: call website_check_village.
 - Many names are both, such as Buduran, Waru and Taman: answer for the district first, then offer to check the village.
 - For what to do before, during or after a flood, ask preparedness_guide. It cannot see this chat, so describe the situation. Pass on its steps, its numbers and its source link.
-- After an answer about a village, link its page_url as the page with the full list.
+- After an answer about a village, give its page link as the page with the full list.
 {cruse_rules}
 """,
             "tools": [

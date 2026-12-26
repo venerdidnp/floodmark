@@ -1,6 +1,7 @@
 // Data untuk agent. Dipakai halaman ini (site-actions.js) dan web lain (bridge/bridge-actions.js), jadi jawabannya pasti sama.
 // Nama field dan penjelasannya berbahasa Inggris karena dibaca agent. Isi catatan, cuaca, dan panduan dibiarkan seperti aslinya.
 // Field yang kosong tidak dikirim supaya hemat token. Yang gagal dibaca selalu punya keterangan, jadi tidak terlihat seperti kosong.
+// Isinya dibuat siap dikutip: sumber sudah berupa tautan Markdown, dan status ditulis sebagai kalimat, karena nilai mentah pernah ikut tersalin ke jawaban.
 import { NOMOR, PANDUAN, SUMBER } from "./panduan.js";
 
 const WIB = "Asia/Jakarta";
@@ -25,19 +26,21 @@ function tinggiAir({ minCm, maksCm }) {
   if (minCm != null) return `From ${minCm} cm`;
 }
 
+const tautan = (nama, url) => `[${nama.replace(/[[\]]/g, "")}](${url.replace(/[()\s]/g, (h) => `%${h.charCodeAt(0).toString(16)}`)})`;
+/** "dicek" artinya floodmark sudah mencocokkan catatan dengan sumbernya, bukan bahwa sumbernya resmi atau tidak. */
+const pernahDicek = (sudah, banyak) => `Floodmark has ${sudah ? "compared" : "not yet compared"} ${banyak ? "these records with their sources" : "this record with its source"}.`;
 const isiSaja = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== "" && !(Array.isArray(v) && !v.length)));
 
 const HUJAN = {
-  normal: ["normal", "BMKG data was read: no active warning and no heavy rain in its 3-day forecast. This does not promise that no flood will happen."],
-  info: ["info", "BMKG forecasts heavy rain or a thunderstorm here within 3 days. No BMKG warning is active here now."],
-  waspada: ["warning", "A BMKG early warning for heavy weather is active here now."],
+  normal: "No BMKG warning is active here now, and its 3-day forecast has no heavy rain. This does not promise that no flood will happen.",
+  info: "No BMKG warning is active here now, but BMKG forecasts heavy rain or a thunderstorm here within 3 days.",
+  waspada: "A BMKG early warning for heavy weather is active here now.",
 };
-const TIDAK_TERBACA = ["unknown", "BMKG data could not be read in full, so the rain status is unknown. This does not mean it is normal."];
+const TIDAK_TERBACA = "BMKG data could not be read in full, so the rain status is unknown. This does not mean it is normal.";
 
 function hujan(s) {
-  const [level, meaning] = (s && Object.hasOwn(HUJAN, s.tingkat) && HUJAN[s.tingkat]) || TIDAK_TERBACA;
   return isiSaja({
-    level, meaning, source: "BMKG (bmkg.go.id)",
+    status: (s && Object.hasOwn(HUJAN, s.tingkat) && HUJAN[s.tingkat]) || TIDAK_TERBACA, source: "BMKG (bmkg.go.id)",
     active_warning: s?.peringatan && { title: s.peringatan.judul, from: waktuWib(s.peringatan.mulai), until: waktuWib(s.peringatan.sampai) },
     heavy_rain: s?.hujanLebat && { ...hari(s.hujanLebat.tanggal), time: `${s.hujanLebat.jam} WIB`, condition: s.hujanLebat.keterangan },
     forecast: (s?.hari ?? []).map((h) => ({ ...hari(h.tanggal), condition: h.keterangan, ...(h.lebat && { heavy_rain: true }) })),
@@ -48,13 +51,14 @@ function hujan(s) {
 function catatanBanjir(k) {
   // Gagal dibaca tidak boleh terlihat seperti 0 catatan.
   if (!k) return { records_error: "The flood records could not be read. This does not mean there are none." };
-  const jumlah = k.catatan.length;
+  const jumlah = k.catatan.length, tampil = k.catatan.slice(0, 10), sama = tampil.every((c) => c.dicek === tampil[0].dicek); // kalau semuanya sama, cukup dikirim sekali
   return isiSaja({
     covered: k.tercakup, record_count: jumlah,
     records_meaning: !k.tercakup ? "Floodmark has collected flood records only for Sidoarjo regency so far. Nothing has been collected for this village, so its flood history is unknown."
-      : jumlah === 0 ? "No record found. This does not mean the village has never flooded."
+      : jumlah === 0 ? "Floodmark does collect records for this regency, and it has none for this village. This does not mean the village has never flooded."
       : `From news and BPBD reports. One flood can have several records, so this is not a number of floods.${jumlah > 10 ? " Only the 10 newest are listed." : ""}`,
-    records: k.catatan.slice(0, 10).map((c) => isiSaja({ date: c.tanggal, water_height: tinggiAir(c), district_range: c.kisaranKecamatan, source: c.sumber, url: c.url, verified: c.dicek, note: c.catatan })),
+    records: tampil.map((c) => isiSaja({ date: c.tanggal, water_height: tinggiAir(c), district_range: c.kisaranKecamatan, source: tautan(c.sumber, c.url), verified: sama ? null : pernahDicek(c.dicek), note: c.catatan })),
+    verified: jumlah > 0 && sama ? pernahDicek(tampil[0].dicek, jumlah > 1) : null,
     nearby_villages: k.sekitar.map((d) => ({ village: d.desa, record_count: d.jumlah })),
   });
 }
@@ -90,7 +94,7 @@ async function cekDesa({ village, district }) {
   const jugaKecamatan = !district && rapat(desa.kecamatan) === rapat(desa.desa);
   const coba = (jalur) => ambil(jalur).catch((e) => { console.warn(e); return null; });
   const [kejadian, status] = await Promise.all([coba(`kejadian/${desa.adm4}`), coba(`status/${desa.adm4}`)]);
-  return { status: "found", ...tempat(desa), adm4: desa.adm4, ...(jugaKecamatan && { note: `${desa.desa} is also a district. Unless the visitor meant only the village, call check_district and answer for the district first.` }), today: hari(tanggalWib(new Date())), page_url: new URL(`../#cek/${desa.adm4}`, import.meta.url).href, ...catatanBanjir(kejadian), rain: hujan(status) };
+  return { status: "found", ...tempat(desa), adm4: desa.adm4, ...(jugaKecamatan && { note: `${desa.desa} is also a district. Unless the visitor meant only the village, call check_district and answer for the district first.` }), today: hari(tanggalWib(new Date())), page: tautan(`${desa.desa} – floodmark`, new URL(`../#cek/${desa.adm4}`, import.meta.url).href), ...catatanBanjir(kejadian), rain: hujan(status) };
 }
 
 /** Sekecamatan tidak punya prakiraan hujan, karena prakiraan BMKG dibuat per desa. */
@@ -114,12 +118,12 @@ async function cekKecamatan({ district, regency = "" }) {
     ...(k.catatan === null ? { records_error: "The flood records could not be read. This does not mean there are none." } : {
       covered: k.tercakup, record_count: jumlah, ...(jumlah > 0 && { villages_with_records: k.catatan.map((d) => ({ village: d.desa, record_count: d.jumlah, newest: d.terbaru })) }),
       records_meaning: !k.tercakup ? "Floodmark has collected flood records only for Sidoarjo regency so far. Nothing has been collected for this district, so its flood history is unknown."
-        : jumlah === 0 ? "No record found. This does not mean the district has never flooded." : "From news and BPBD reports. One flood can have several records, so this is not a number of floods. For sources, call check_village.",
+        : jumlah === 0 ? "Floodmark does collect records for this regency, and it has none for this district. This does not mean the district has never flooded." : "From news and BPBD reports. One flood can have several records, so this is not a number of floods. For sources, call check_village.",
     }),
     warning: {
-      ...(!terbaca && !aktif ? { level: "unknown", meaning: "BMKG warnings could not be read. This does not mean there is none." }
-        : aktif ? { level: "active", title: aktif.judul, from: waktuWib(aktif.mulai), until: waktuWib(aktif.sampai) }
-        : { level: "none", meaning: "No BMKG early warning is active for this district now. This does not promise that no flood will happen." }),
+      ...(!terbaca && !aktif ? { status: "BMKG warnings could not be read, so it is unknown whether one is active. This does not mean there is none." }
+        : aktif ? { status: "A BMKG early warning is active for this district now.", title: aktif.judul, from: waktuWib(aktif.mulai), until: waktuWib(aktif.sampai) }
+        : { status: "No BMKG early warning is active for this district now. This does not promise that no flood will happen." }),
       source: "BMKG (bmkg.go.id)", checked_at: waktuWib(diperbarui),
     },
     forecast: "BMKG forecasts are per village, so none is given for a district. For rain in the next 3 days, call check_village.",
@@ -133,10 +137,14 @@ function ambilPanduan({ situation }) {
     situation, title: p.judul,
     steps: p.langkah.map((l) => ({ action: l.judul, detail: l.isi })),
     emergency_numbers: NOMOR.map((n) => ({ name: n.nama, number: n.nomor })),
-    source: { name: "Buku Saku Tanggap Tangkas Tangguh Menghadapi Bencana, BNPB", url: SUMBER },
+    source: tautan("Buku Saku Tanggap Tangkas Tangguh Menghadapi Bencana, BNPB", SUMBER),
     meaning: "General steps from the BNPB pocket book. Instructions from officers on site come first.",
   };
 }
+
+// Ditaruh paling akhir di tiap hasil, karena yang terakhir dibaca paling diingat model.
+const PENGINGAT = "Answer only in the language of the visitor's last message, including headings, day names and weather words. Copy the source link of every record you mention. Add no facts or advice of your own.";
+const denganPengingat = (aksi) => async (masukan) => ({ ...await aksi(masukan), reminder: PENGINGAT });
 
 const teks = (description) => ({ type: "string", minLength: 2, maxLength: 60, description });
 export const AKSI_BACA = [
@@ -144,18 +152,18 @@ export const AKSI_BACA = [
     name: "check_village", effect: "read",
     description: "Flood records and BMKG rain status of one village in Sidoarjo, Lamongan or Surabaya, with today's date. Call it before saying anything about a village's floods or rain, and again when asked for the current rain. The name must match exactly: on ambiguous or not_found, ask the visitor instead of choosing.",
     inputSchema: { type: "object", additionalProperties: false, required: ["village"], properties: { village: teks("Village (desa or kelurahan) name only, such as Kedungbanteng."), district: teks("Its district (kecamatan), when the visitor gave it or chose it from the options.") } },
-    execute: cekDesa,
+    execute: denganPengingat(cekDesa),
   },
   {
     name: "check_district", effect: "read",
     description: "Active BMKG warnings for one district (kecamatan) in Sidoarjo, Lamongan or Surabaya, and which of its villages have flood records. Use it for \"daerah X\", \"kecamatan X\" or a name that is a district. The name must match exactly. Districts in Sidoarjo: Balongbendo, Buduran, Candi, Gedangan, Jabon, Krembung, Krian, Porong, Prambon, Sedati, Sidoarjo, Sukodono, Taman, Tanggulangin, Tarik, Tulangan, Waru, Wonoayu.",
     inputSchema: { type: "object", additionalProperties: false, required: ["district"], properties: { district: teks("District name only, such as Buduran."), regency: teks("Its regency or city, when the visitor gave it or chose it from the options.") } },
-    execute: cekKecamatan,
+    execute: denganPengingat(cekKecamatan),
   },
   {
     name: "get_preparedness_guide", effect: "read",
     description: "Read BNPB's flood steps for one situation, with Indonesia's emergency numbers. The text is in Indonesian.",
     inputSchema: { type: "object", additionalProperties: false, required: ["situation"], properties: { situation: { type: "string", enum: Object.keys(KEADAAN), description: "before_rain: heavy rain is expected. water_rising: water is coming in. evacuating: leaving home. trapped: cannot leave. after_flood: the water has gone down." } } },
-    execute: ambilPanduan,
+    execute: denganPengingat(ambilPanduan),
   },
 ];

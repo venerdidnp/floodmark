@@ -87,7 +87,7 @@ test("pertanyaan per kecamatan cukup satu aksi", async () => {
   atur();
   const { panggilan } = await jalankan("daerah buduran aman ga?", [{ tool: "website_check_district", arguments: { district: "Buduran" } }, { text: "Tidak ada peringatan BMKG yang aktif." }]);
   const { result } = JSON.parse(panggilan[1].hasil[0]);
-  assert.deepEqual([panggilan.length, result.district, result.warning.level], [2, "Buduran", "none"]);
+  assert.deepEqual([panggilan.length, result.district], [2, "Buduran"]); assert.match(result.warning.status, /^No BMKG early warning is active/);
 });
 test("agent panduan membaca langkah BNPB lalu menyerahkannya ke agent depan", async () => {
   const { panggilan } = await jalankan("Apa yang disiapkan?", [
